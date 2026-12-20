@@ -66,7 +66,8 @@ pub fn pixel(model: &[u8; MODEL_BYTES], x: usize, y: usize, patch: &[u8; PATCH *
                     for j in 0..k {
                         let row = ((v + j) * stride + u) * cin;
                         let bytes = &model[w..w + 2 * k * cin];
-                        for (value, weight) in a[row..row + k * cin].iter().zip(bytes.chunks_exact(2))
+                        for (value, weight) in
+                            a[row..row + k * cin].iter().zip(bytes.chunks_exact(2))
                         {
                             let weight = i32::from(i16::from_le_bytes([weight[0], weight[1]]));
                             // At most 16,383 x 32,768, which fits 32 bits. The sum fits 64.

@@ -3,5 +3,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
   build: { target: "es2022", chunkSizeWarningLimit: 2000 },
-  server: { fs: { allow: [".."] } },
+  server: { fs: { allow: [".", "../fixtures"] } },
 });

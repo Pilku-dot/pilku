@@ -26,6 +26,7 @@ const RENEW_BELOW: u32 = 20 * DAY;
 const RENEW_TO: u32 = 30 * DAY;
 /// Whoever installs the model prepays its storage, so that ordinary jobs stay cheap.
 const INSTALL_FOR: u32 = 120 * DAY;
+const MAX_PHOTOS: u32 = 100;
 const MAX_DEMANDS: u32 = 3;
 const RESPONSE: u64 = 60;
 const MAX_WINDOW: u64 = 7 * 24 * 60 * 60;
@@ -82,15 +83,17 @@ pub struct Job {
     pub provider: Address,
     pub fee: i128,
     pub bond: i128,
-    pub input: BytesN<32>,
-    /// All zeros until the provider delivers.
-    pub output: BytesN<32>,
+    /// Ordered 32-byte roots. The same index binds each original to its enlargement.
+    pub input: Bytes,
+    /// Empty until delivery, then exactly as long as input.
+    pub output: Bytes,
     pub state: State,
     pub deliver_by: u64,
     pub review_secs: u64,
     /// Zero until the provider delivers.
     pub review_until: u64,
     pub demands: u32,
+    pub photo: u32,
     pub requested: u32,
     /// Zero when no request is pending.
     pub answer_by: u64,
@@ -123,13 +126,14 @@ pub struct Opened {
 pub struct Delivered {
     #[topic]
     pub id: u32,
-    pub output: BytesN<32>,
+    pub photos: u32,
 }
 
 #[contractevent]
 pub struct Requested {
     #[topic]
     pub id: u32,
+    pub photo: u32,
     pub y: u32,
     pub answer_by: u64,
 }
@@ -138,6 +142,7 @@ pub struct Requested {
 pub struct Shown {
     #[topic]
     pub id: u32,
+    pub photo: u32,
     pub y: u32,
     /// Includes the proof so the buyer can submit a dispute using this event alone.
     pub row: Bytes,
@@ -148,6 +153,7 @@ pub struct WrongPixel {
     #[topic]
     pub id: u32,
     pub x: u32,
+    pub photo: u32,
     pub y: u32,
     pub expected: u32,
     pub delivered: u32,
@@ -197,13 +203,20 @@ impl PixelCourt {
         provider: Address,
         fee: i128,
         bond: i128,
-        input: BytesN<32>,
+        input: Bytes,
         deliver_secs: u64,
         review_secs: u64,
     ) -> Result<u32, Error> {
         buyer.require_auth();
         let window = 1..=MAX_WINDOW;
-        if fee <= 0 || bond <= 0 || !window.contains(&deliver_secs) || !window.contains(&review_secs)
+        if input.is_empty()
+            || input.len() > MAX_PHOTOS * 32
+            || !input.len().is_multiple_of(32)
+            || fee <= 0
+            || bond <= 0
+            || fee.checked_add(bond).is_none()
+            || !window.contains(&deliver_secs)
+            || !window.contains(&review_secs)
         {
             return Err(Error::BadTerms);
         }
@@ -219,24 +232,30 @@ impl PixelCourt {
             fee,
             bond,
             input,
-            output: BytesN::from_array(&env, &[0; 32]),
+            output: Bytes::new(&env),
             state: State::Open,
             deliver_by: env.ledger().timestamp() + deliver_secs,
             review_secs,
             review_until: 0,
             demands: 0,
             requested: 0,
+            photo: 0,
             answer_by: 0,
         };
         save(&env, id, &job);
         renew(&env, RENEW_BELOW, RENEW_TO);
         money(&env).transfer(&buyer, env.current_contract_address(), &fee);
-        Opened { id, buyer, provider }.publish(&env);
+        Opened {
+            id,
+            buyer,
+            provider,
+        }
+        .publish(&env);
         Ok(id)
     }
 
     /// The provider commits to the output image and locks the bond.
-    pub fn deliver(env: Env, id: u32, output: BytesN<32>) -> Result<(), Error> {
+    pub fn deliver(env: Env, id: u32, output: Bytes) -> Result<(), Error> {
         let mut job = load(&env, id)?;
         job.provider.require_auth();
         expect(&job, State::Open)?;
@@ -244,30 +263,52 @@ impl PixelCourt {
         if now >= job.deliver_by {
             return Err(Error::TooLate);
         }
-        job.output = output.clone();
+        if output.len() != job.input.len() {
+            return Err(Error::BadTerms);
+        }
+        job.output = output;
         job.state = State::Delivered;
         job.review_until = now + job.review_secs;
         save(&env, id, &job);
         money(&env).transfer(&job.provider, env.current_contract_address(), &job.bond);
-        Delivered { id, output }.publish(&env);
+        Delivered {
+            id,
+            photos: job.output.len() / 32,
+        }
+        .publish(&env);
         Ok(())
     }
 
     /// The buyer pays for the request. A pending request blocks payment.
-    pub fn demand(env: Env, id: u32, y: u32) -> Result<(), Error> {
+    pub fn demand(env: Env, id: u32, photo: u32, y: u32) -> Result<(), Error> {
         let mut job = load(&env, id)?;
         job.buyer.require_auth();
         expect(&job, State::Delivered)?;
         let now = env.ledger().timestamp();
-        if job.answer_by != 0 { return Err(Error::Pending); }
-        if now >= job.review_until { return Err(Error::TooLate); }
-        if y >= OUT as u32 { return Err(Error::OutsideImage); }
-        if job.demands >= MAX_DEMANDS { return Err(Error::Limit); }
+        if job.answer_by != 0 {
+            return Err(Error::Pending);
+        }
+        if now >= job.review_until {
+            return Err(Error::TooLate);
+        }
+        if photo >= job.output.len() / 32 || y >= OUT as u32 {
+            return Err(Error::OutsideImage);
+        }
+        if job.demands >= MAX_DEMANDS {
+            return Err(Error::Limit);
+        }
         job.demands += 1;
+        job.photo = photo;
         job.requested = y;
         job.answer_by = now + RESPONSE;
         save(&env, id, &job);
-        Requested { id, y, answer_by: job.answer_by }.publish(&env);
+        Requested {
+            id,
+            photo,
+            y,
+            answer_by: job.answer_by,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -277,14 +318,31 @@ impl PixelCourt {
         job.provider.require_auth();
         expect(&job, State::Delivered)?;
         let now = env.ledger().timestamp();
-        if job.answer_by == 0 { return Err(Error::WrongState); }
-        if now >= job.answer_by { return Err(Error::TooLate); }
+        if job.answer_by == 0 {
+            return Err(Error::WrongState);
+        }
+        if now >= job.answer_by {
+            return Err(Error::TooLate);
+        }
         let y = job.requested;
-        open_row(&env, &job.output, y, &row, OUT_RECORD, OUT_LEVELS)?;
+        open_row(
+            &env,
+            &root(&job.output, job.photo)?,
+            y,
+            &row,
+            OUT_RECORD,
+            OUT_LEVELS,
+        )?;
         job.answer_by = 0;
         job.review_until = job.review_until.max(now + RESPONSE);
         save(&env, id, &job);
-        Shown { id, y, row }.publish(&env);
+        Shown {
+            id,
+            photo: job.photo,
+            y,
+            row,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -292,8 +350,12 @@ impl PixelCourt {
     pub fn default(env: Env, id: u32) -> Result<(), Error> {
         let mut job = load(&env, id)?;
         expect(&job, State::Delivered)?;
-        if job.answer_by == 0 { return Err(Error::WrongState); }
-        if env.ledger().timestamp() < job.answer_by { return Err(Error::TooEarly); }
+        if job.answer_by == 0 {
+            return Err(Error::WrongState);
+        }
+        if env.ledger().timestamp() < job.answer_by {
+            return Err(Error::TooEarly);
+        }
         refund(&env, id, &mut job);
         Ok(())
     }
@@ -306,6 +368,7 @@ impl PixelCourt {
     pub fn dispute(
         env: Env,
         id: u32,
+        photo: u32,
         x: u32,
         y: u32,
         rows: Bytes,
@@ -320,31 +383,59 @@ impl PixelCourt {
             return Err(Error::OutsideImage);
         }
 
-        let row = open_row(&env, &job.output, y, &delivered_row, OUT_RECORD, OUT_LEVELS)?;
+        let row = open_row(
+            &env,
+            &root(&job.output, photo)?,
+            y,
+            &delivered_row,
+            OUT_RECORD,
+            OUT_LEVELS,
+        )?;
         let delivered = u32::from(row.get_unchecked(x));
-        let patch = open_patch(&env, &job.input, x, y, &rows)?;
+        let patch = open_patch(&env, &root(&job.input, photo)?, x, y, &rows)?;
         let expected = model::pixel(&load_model(&env), x as usize, y as usize, &patch);
         if expected == delivered {
             return Err(Error::PixelIsCorrect);
         }
 
-        WrongPixel { id, x, y, expected, delivered }.publish(&env);
+        WrongPixel {
+            id,
+            photo,
+            x,
+            y,
+            expected,
+            delivered,
+        }
+        .publish(&env);
         refund(&env, id, &mut job);
-        Ok(Verdict { expected, delivered })
+        Ok(Verdict {
+            expected,
+            delivered,
+        })
     }
 
     /// After a review window with no proven mistake, the provider is paid. Anyone may call.
     pub fn settle(env: Env, id: u32) -> Result<(), Error> {
         let mut job = load(&env, id)?;
         expect(&job, State::Delivered)?;
-        if job.answer_by != 0 { return Err(Error::Pending); }
+        if job.answer_by != 0 {
+            return Err(Error::Pending);
+        }
         if env.ledger().timestamp() < job.review_until {
             return Err(Error::TooEarly);
         }
         job.state = State::Paid;
         save(&env, id, &job);
-        money(&env).transfer(&env.current_contract_address(), &job.provider, &(job.fee + job.bond));
-        Closed { id, state: job.state }.publish(&env);
+        money(&env).transfer(
+            &env.current_contract_address(),
+            &job.provider,
+            &(job.fee + job.bond),
+        );
+        Closed {
+            id,
+            state: job.state,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -358,7 +449,11 @@ impl PixelCourt {
         job.state = State::Cancelled;
         save(&env, id, &job);
         money(&env).transfer(&env.current_contract_address(), &job.buyer, &job.fee);
-        Closed { id, state: job.state }.publish(&env);
+        Closed {
+            id,
+            state: job.state,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -371,12 +466,31 @@ impl PixelCourt {
     }
 }
 
+fn root(roots: &Bytes, photo: u32) -> Result<BytesN<32>, Error> {
+    if photo >= roots.len() / 32 {
+        return Err(Error::OutsideImage);
+    }
+    let at = photo * 32;
+    roots
+        .slice(at..at + 32)
+        .try_into()
+        .map_err(|_| Error::BadProof)
+}
+
 fn refund(env: &Env, id: u32, job: &mut Job) {
     job.state = State::Refunded;
     job.answer_by = 0;
     save(env, id, job);
-    money(env).transfer(&env.current_contract_address(), &job.buyer, &(job.fee + job.bond));
-    Closed { id, state: job.state }.publish(env);
+    money(env).transfer(
+        &env.current_contract_address(),
+        &job.buyer,
+        &(job.fee + job.bond),
+    );
+    Closed {
+        id,
+        state: job.state,
+    }
+    .publish(env);
 }
 
 fn money(env: &Env) -> token::TokenClient<'_> {
@@ -385,20 +499,27 @@ fn money(env: &Env) -> token::TokenClient<'_> {
 }
 
 fn load(env: &Env, id: u32) -> Result<Job, Error> {
-    env.storage().persistent().get(&Key::Job(id)).ok_or(Error::NoSuchJob)
+    env.storage()
+        .persistent()
+        .get(&Key::Job(id))
+        .ok_or(Error::NoSuchJob)
 }
 
 fn save(env: &Env, id: u32, job: &Job) {
     let key = Key::Job(id);
     env.storage().persistent().set(&key, job);
-    env.storage().persistent().extend_ttl(&key, RENEW_BELOW, RENEW_TO);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, RENEW_BELOW, RENEW_TO);
 }
 
 /// The contract and its model must outlive every open job.
 fn renew(env: &Env, below: u32, to: u32) {
     env.storage().instance().extend_ttl(below, to);
     for part in 0..2 {
-        env.storage().persistent().extend_ttl(&Key::Model(part), below, to);
+        env.storage()
+            .persistent()
+            .extend_ttl(&Key::Model(part), below, to);
     }
 }
 
@@ -438,7 +559,14 @@ fn open_patch(
     let mut patch = [0u8; PATCH * PATCH];
     for index in top..bottom {
         let at = (index - top) * IN_RECORD;
-        let row = open_row(env, root, index, &rows.slice(at..at + IN_RECORD), IN_RECORD, IN_LEVELS)?;
+        let row = open_row(
+            env,
+            root,
+            index,
+            &rows.slice(at..at + IN_RECORD),
+            IN_RECORD,
+            IN_LEVELS,
+        )?;
         for column in left..right {
             let cell = (index + reach - cy) * PATCH as u32 + column + reach - cx;
             patch[cell as usize] = row.get_unchecked(column);

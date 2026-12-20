@@ -1,8 +1,11 @@
 // Runs the whole story on Stellar's test network with temporary accounts and test money.
 import assert from "node:assert/strict";
 import { XLM, createAccount, txUrl } from "../web/src/chain.js";
-import { fake, honest, input } from "./fixtures.mjs";
+import { fake, honest, input, model } from "./fixtures.mjs";
 
+import { readFileSync } from "node:fs";
+import { catalog, Image, OUT } from "../web/src/image.js";
+import { provider as loadModel } from "../web/src/provider.js";
 const REVIEW = 60;
 const started = Date.now();
 const log = (text, sent) => {
@@ -10,7 +13,9 @@ const log = (text, sent) => {
   console.log(`${((Date.now() - started) / 1000).toFixed(0).padStart(4)}s  ${text}`);
   if (sent) {
     console.log(`       ${txUrl(sent.hash)}  ${r.status}`);
-    console.log(`       ${r.envelopeXdr.toXDR().length} bytes, ${r.envelopeXdr.value.tx.ext.value.resources.instructions} instructions declared, ${Number(r.resultXdr.feeCharged)/Number(XLM)} XLM`);
+    console.log(
+      `       ${r.envelopeXdr.toXDR().length} bytes, ${r.envelopeXdr.value.tx.ext.value.resources.instructions} instructions declared, ${Number(r.resultXdr.feeCharged) / Number(XLM)} XLM`,
+    );
   }
 };
 
@@ -24,6 +29,22 @@ const terms = {
   deliverSecs: 600,
   reviewSecs: REVIEW,
 };
+
+// Twenty different photos, one changed pixel in the final photo.
+const inputs = catalog(readFileSync(new URL("../fixtures/catalog.bin", import.meta.url)), input);
+assert.equal(inputs.length, 20);
+const run = await loadModel(readFileSync(new URL("../web/src/provider.wasm", import.meta.url)), model);
+const outputs = inputs.slice(0, -1).map((photo) => new Image(run(photo.pixels), OUT));
+const altered = honest.pixels.slice();
+altered[243 * OUT + 353] = 166;
+outputs.push(new Image(altered, OUT));
+const batch = await buyer.open({ ...terms, input: inputs });
+log(`batch job ${batch.value} opened`, batch);
+log("20 outputs committed", await provider.deliver(batch.value, outputs));
+const loss = await buyer.dispute(batch.value, input, outputs[19], 353, 243, 19);
+log("one changed pixel in photo 20 refunded the batch", loss);
+assert.equal((await buyer.job(batch.value)).state, "Refunded");
+assert.deepEqual({ ...loss.value }, { expected: 255, delivered: 166 });
 
 // 1. A provider that swaps the model loses the fee and the bond.
 let sent = await buyer.open(terms);

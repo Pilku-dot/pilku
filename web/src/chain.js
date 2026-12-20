@@ -1,7 +1,7 @@
 // Talks to the contract on Stellar's test network with temporary accounts.
-import { Horizon, Keypair, Networks, contract, scValToNative } from "@stellar/stellar-sdk";
+import { Horizon, Keypair, Networks, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
-import { evidence } from "./image.js";
+import { evidence, roots } from "./image.js";
 import deployment from "./deployment.json" with { type: "json" };
 
 export const CONTRACT = deployment.contract;
@@ -16,11 +16,17 @@ export const contractUrl = `${EXPLORER}/contract/${CONTRACT}`;
 export const txUrl = (hash) => `${EXPLORER}/tx/${hash}`;
 export const accountUrl = (address) => `${EXPLORER}/account/${address}`;
 
-/** A new funded test account that lives only in this page. */
-export async function createAccount() {
-  const keys = Keypair.random();
-  const response = await fetch(`https://friendbot.stellar.org?addr=${keys.publicKey()}`);
-  if (!response.ok) throw new Error("The test network's faucet is busy. Try again in a minute.");
+// Only disposable testnet keys. Never ask a visitor to supply a key.
+export async function createAccount(slot) {
+  const saved = slot && sessionStorage.getItem(slot);
+  const keys = saved ? Keypair.fromSecret(saved) : Keypair.random();
+  if (!saved) {
+    const response = await fetch(`https://friendbot.stellar.org?addr=${keys.publicKey()}`, {
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error("The test network's faucet is busy. Try again in a minute.");
+    if (slot) sessionStorage.setItem(slot, keys.secret());
+  }
   return new Party(
     keys,
     await contract.Client.from({
@@ -31,6 +37,15 @@ export async function createAccount() {
       ...contract.basicNodeSigner(keys, Networks.TESTNET),
     }),
   );
+}
+
+// Recover the job number even if the tab reloaded while open was awaiting confirmation.
+export async function opening(hash) {
+  const tx = await new rpc.Server(RPC).getTransaction(hash);
+  if (tx.status === "FAILED") return null;
+  if (tx.status !== "SUCCESS")
+    throw new Error("The network hasn’t confirmed the order yet. Check again in a few seconds.");
+  return scValToNative(tx.returnValue);
 }
 
 export class Party {
@@ -45,51 +60,61 @@ export class Party {
   }
 
   /** Sends one contract call and returns its value and transaction hash. */
-  async send(method, args) {
+  async send(method, args, beforeSend) {
     const call = await this.client[method](args);
     const simulated = call.result;
     if (simulated?.isErr?.()) throw new Error(simulated.unwrapErr().message);
-    const sent = await call.signAndSend();
+    await call.sign();
+    beforeSend?.(Buffer.from(call.signed.hash()).toString("hex"));
+    const sent = await call.send();
     const value = sent.result?.unwrap ? sent.result.unwrap() : sent.result;
     return { value, hash: sent.sendTransactionResponse.hash, response: sent.getTransactionResponse };
   }
 
-  open({ provider, fee, bond, input, deliverSecs, reviewSecs }) {
-    return this.send("open", {
-      buyer: this.address,
-      provider,
-      fee,
-      bond,
-      input: Buffer.from(input.root),
-      deliver_secs: BigInt(deliverSecs),
-      review_secs: BigInt(reviewSecs),
-    });
+  open({ provider, fee, bond, input, deliverSecs, reviewSecs }, beforeSend) {
+    return this.send(
+      "open",
+      {
+        buyer: this.address,
+        provider,
+        fee,
+        bond,
+        input: Buffer.from(roots(input)),
+        deliver_secs: BigInt(deliverSecs),
+        review_secs: BigInt(reviewSecs),
+      },
+      beforeSend,
+    );
   }
   deliver(id, output) {
-    return this.send("deliver", { id, output: Buffer.from(output.root) });
+    return this.send("deliver", { id, output: Buffer.from(roots(output)) });
   }
-  demand(id, y) {
-    return this.send("demand", { id, y });
+  demand(id, y, photo = 0) {
+    return this.send("demand", { id, photo, y });
   }
   async show(id, output, y) {
     const sent = await this.send("show", { id, row: Buffer.from(output.record(y)) });
-    const event = sent.response.events.contractEventsXdr.flat().find(
-      (e) => scValToNative(e.body.value.topics[0]) === "shown",
-    );
+    const event = sent.response.events.contractEventsXdr
+      .flat()
+      .find((e) => scValToNative(e.body.value.topics[0]) === "shown");
     return { ...sent, shown: scValToNative(event.body.value.data) };
   }
   default(id) {
     return this.send("default_", { id });
   }
-  dispute(id, input, output, x, y) {
+  dispute(id, input, output, x, y, photo = 0) {
     const { rows, delivered_row } = evidence(input, output, y);
     return this.send("dispute", {
       id,
+      photo,
       x,
       y,
       rows: Buffer.from(rows),
       delivered_row: Buffer.from(delivered_row),
     });
+  }
+  cancel(id) {
+    return this.send("cancel", { id });
   }
   settle(id) {
     return this.send("settle", { id });

@@ -65,14 +65,13 @@ button.link { border: 0; background: none; padding: 0; min-height: 32px; text-de
 .busy::before { content: ""; width: 14px; height: 14px; background: var(--wax); animation: blink 1s steps(2) infinite; flex: none; }
 @keyframes blink { 50% { opacity: 0.15; } }
 
-.loupe { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 28px; align-items: center; margin-top: 28px; padding: 22px 0; border-top: 2px solid var(--ink); }
+.loupe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-top: 18px; border-top: 2px solid var(--ink); }
 .loupe[hidden] { display: none; }
-.loupe:not([hidden]) + .record { margin-top: 0; }
 .loupe figure { display: grid; gap: 8px; }
 .loupe figcaption { font-size: 15px; }
 .loupe figcaption b { font-size: 1.5rem; font-variant-numeric: tabular-nums; margin-right: 6px; }
-.loupe canvas { width: 231px; height: 231px; image-rendering: pixelated; display: block; }
-.loupe .words { display: grid; gap: 10px; max-width: 46ch; }
+.loupe canvas { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; display: block; }
+.loupe .words { grid-column: 1 / -1; display: grid; gap: 10px; max-width: 46ch; }
 
 .record { margin-top: 28px; padding: 22px 0; border-top: 2px solid var(--ink); display: grid; gap: 12px; }
 .record[hidden] { display: none; }
@@ -83,9 +82,16 @@ footer { color: var(--soft); font-size: 15px; padding-block: 28px 48px; }
 
 @media (max-width: 860px) {
   .intro, .bench { grid-template-columns: minmax(0, 1fr); }
-  .loupe { grid-template-columns: 1fr 1fr; gap: 16px; }
-  .loupe canvas { width: 100%; height: auto; aspect-ratio: 1; }
-  .loupe .words { grid-column: 1 / -1; }
   main, .top, footer { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+#wall:not([hidden]) { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin-top: 12px; }
+#wall button { position: relative; background: #262b2d; border: 0; padding: 0; min-height: 0; aspect-ratio: 1; }
+#wall canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+#wall [aria-pressed=true] { outline: 2px solid var(--edge); }
+#wall button:focus-visible { outline: 2px solid white; }
+#wall [data-result]::after { position: absolute; right: 0; bottom: 0; color: white; line-height: 1; padding: 2px; }
+#wall [data-result=wrong]::after { content: "×"; background: var(--wax); }
+#wall [data-result=ok]::after { content: "✓"; background: #175542; }
+@media(max-width: 520px) { #wall:not([hidden]) { grid-template-columns: repeat(5, 1fr); } }

@@ -12,9 +12,15 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const problems = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning") console.warn(m.text().slice(0, 200));
+  });
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  const shot = (name) => page.screenshot({ path: `${folder}/${name}.png`, fullPage: true });
+  const shot = (name) => (
+    console.log(name),
+    page.screenshot({ path: `${folder}/${name}.png`, fullPage: true })
+  );
   const press = (name) => page.getByRole("button", { name }).click({ timeout: 90_000 });
   const heading = (name) => page.getByRole("heading", { name }).waitFor({ timeout: 90_000 });
 
@@ -23,17 +29,24 @@ try {
   await shot("1-start");
   await press(/Cheat/);
   await heading(/Is it the real thing/);
+  const job = await page.locator("#edge-right").innerText();
+  await page.reload();
+  await heading(/Is it the real thing/);
+  assert.equal(await page.locator("#edge-right").innerText(), job);
+  assert.equal(await page.locator("#wall button").count(), 20);
   await shot("2-delivered");
   await press(/random pixels/);
   await heading(/checked pixels? (is|are) wrong/);
   await shot("3-wrong");
   await press(/every wrong pixel/);
+  await page.locator("#marks.on-map").waitFor();
   await shot("4-map");
   await press(/clearest mistake/);
+  await page.locator("#marks:not(.on-map)").waitFor();
   await press(/Dispute this pixel/);
   await heading(/You got 30 XLM/);
   await shot("5-refunded");
-  assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[5-9]|20\.0)/);
+  assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
 
   await press(/another job/);
   await press(/real AI/);
