@@ -23,7 +23,7 @@ try {
   await page.goto(url);
   const click = (name) => page.getByRole("button", { name }).click({ timeout: 8000 });
   const step = page.locator("#step");
-  await step.getByText(/Choose an enlargement method/).waitFor();
+  await step.getByText(/Choose a delivery/).waitFor();
   await click(/Use one photo/);
   assert.equal(await page.locator("#wall").isVisible(), false);
   const sample = await page.locator("#photo").screenshot();
@@ -59,7 +59,7 @@ try {
   );
   const digest = await crypto.subtle.digest("SHA-256", honest.pixels);
   assert.deepEqual(encoded, Array.from(new Uint8Array(digest)));
-  await click(/Use a basic resize/);
+  await click(/Provider cheats with a basic resize/);
   await step.getByText(/faucet is busy/).waitFor({ timeout: 5000 });
   offline = true;
   await click("Try again");

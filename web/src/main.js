@@ -266,15 +266,15 @@ function chooseProvider() {
     if (chosen) attempt(() => preview(chosen));
   };
   show(
-    element("h2", {}, "Choose an enlargement method"),
+    element("h2", {}, "Choose a delivery"),
     text(
-      `The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit. Choose a basic resize to try a dispute.`,
+      `The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`,
     ),
     element(
       "div",
-      { className: "row" },
-      button("Use a basic resize", "wax", () => attempt(() => order("fake"))),
-      button("Use the AI model", "main", () => attempt(() => order("honest"))),
+      { className: "choices" },
+      button("Provider cheats with a basic resize", "wax", () => attempt(() => order("fake"))),
+      button("Provider uses the agreed AI", "main", () => attempt(() => order("honest"))),
     ),
     element(
       "div",
@@ -534,6 +534,7 @@ async function dispute(evidence) {
     text(
       `The contract returned the ${FEE} XLM payment and transferred the provider’s ${BOND} XLM deposit to the shop. Network fees are separate.`,
     ),
+    text("The shop can check a few pixels without redoing the whole order. The contract recalculated just one pixel."),
     element("div", { className: "row" }, button("Start another order", "main", chooseProvider)),
   );
 }

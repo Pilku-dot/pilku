@@ -25,9 +25,10 @@ try {
   const heading = (name) => page.getByRole("heading", { name }).waitFor({ timeout: 90_000 });
 
   await page.goto(url);
-  await heading(/Choose an enlargement method/);
+  await heading(/Choose a delivery/);
+  assert.equal(await page.locator("h1").innerText(), "One wrong pixel gets your money back.");
   await shot("1-start");
-  await press(/Use a basic resize/);
+  await press(/Provider cheats with a basic resize/);
   await heading(/Review the delivery/);
   const job = await page.locator("#edge-right").innerText();
   await page.reload();
@@ -49,11 +50,12 @@ try {
     await page.locator("#loupe").innerText(),
     /The contract calculated \d+ from the original photo/,
   );
+  assert.match(await page.locator("#step").innerText(), /recalculated just one pixel/);
   await shot("5-refunded");
   assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
 
   await press(/another order/);
-  await press(/Use the AI model/);
+  await press(/Provider uses the agreed AI/);
   await press(/random pixels/);
   await heading(/pixels matched the model/);
   await shot("6-honest");

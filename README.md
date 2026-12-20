@@ -14,9 +14,9 @@ cd web && npm ci && npm run dev
 
 Open the local URL printed by Vite. Your browser plays both roles and computes the enlargements on your device.
 
-- **Review a delivery.** Select **Use a basic resize**, then **Check 5 random pixels**. For a batch, the browser checks one pixel in each of five photos. If it finds a difference, select **Dispute this pixel** to send it to the contract.
+- **Review a delivery.** Select **Provider cheats with a basic resize**, then **Check 5 random pixels**. For a batch, the browser checks one pixel in each of five photos. If it finds a difference, select **Dispute this pixel** to send it to the contract.
 - **Reproduce the coffee example.** Select **Use one photo** before starting the basic resize. After a sample finds a difference, choose **Find the largest difference**. At (353, 243), the basic resize produced a brightness of 166 and the model produced 255.
-- **Pay the provider.** Select **Use the AI model**, check the delivery and choose **Pay the provider** when the review period ends.
+- **Pay the provider.** Select **Provider uses the agreed AI**, check the delivery and choose **Pay the provider** when the review period ends.
 - **Compare a personal photo.** Select **Preview your own photo**. This runs locally without a payment. Disputes publish image rows, so only the [sample photos](fixtures/SOURCES.md) are used on the test network.
 
 A small sample can miss isolated changes. **Show differences on the photo** and **Find the largest difference** compare every pixel in the photo under review.
