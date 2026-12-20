@@ -4,6 +4,14 @@ Pixel Court lets a shop check photo enlargements before paying a provider. The s
 
 If the shop disputes a pixel, a Stellar contract calculates its brightness from the original photo. A confirmed difference refunds the whole order and transfers the provider’s deposit to the shop. After the review period, the provider can collect both amounts if no dispute succeeded and no request for a missing row is pending.
 
+## Why sample the work
+
+A basic resize can look like an AI enlargement in a catalog thumbnail. Running the agreed model again on every photo would repeat the work the shop paid for.
+
+On one computer, checking five pixels across five photos took **7.72 ms**. Enlarging all 20 photos took **3,996 ms**, about 500 times as long. This small model takes only a few seconds to rerun. Larger models remain untested, and a sample can miss isolated errors.
+
+[VeriCompute](https://github.com/Isomkevin/VeriCompute#readme) requires a cryptographic proof of computation before each payout. Pixel Court needs no such proof for an undisputed order. The contract recalculates one pixel only during a dispute. That approach depends on a fixed model and someone checking the delivery before the deadline.
+
 ## How to run
 
 Use Node.js 22.13.1 and npm 10 or a compatible release. Start each command in the project root. No wallet, API key or environment variables are required. The demo uses disposable accounts and test XLM only. Internet access is required for payments.
@@ -62,6 +70,12 @@ This check covers only the requested rows. It cannot guarantee delivery of every
 The prototype supports a single model that triples the width and height of a grayscale photo. The largest input is 224 × 224 pixels. The contract can confirm a difference in brightness. It cannot tell which software produced the result or why it differs. The demo handles both sides of the order in one browser and does not transfer files between devices.
 
 ## Reproduce the checks
+
+The [local benchmark](tools/measure.mjs) reports median model execution times for five rounds after one warm-up. The measurements above used Node.js 22.13.1 on Linux x64. They exclude loading, hashing, drawing and network activity. Run this after installing the web dependencies.
+
+```bash
+node tools/measure.mjs
+```
 
 After the web install, run the browser logic tests, including all 451,584 reference pixels, and build the static site in `web/dist`.
 
