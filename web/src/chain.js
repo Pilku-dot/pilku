@@ -60,15 +60,24 @@ export class Party {
   }
 
   /** Sends one contract call and returns its value and transaction hash. */
-  async send(method, args, beforeSend) {
+  async send(method, args, beforeSend, retries = 2) {
     const call = await this.client[method](args);
     const simulated = call.result;
     if (simulated?.isErr?.()) throw new Error(simulated.unwrapErr().message);
     await call.sign();
     beforeSend?.(Buffer.from(call.signed.hash()).toString("hex"));
     const sent = await call.send();
-    const value = sent.result?.unwrap ? sent.result.unwrap() : sent.result;
-    return { value, hash: sent.sendTransactionResponse.hash, response: sent.getTransactionResponse };
+    const { hash } = sent.sendTransactionResponse;
+    const response = sent.getTransactionResponse;
+    // Concurrent opens can reserve the job number used in simulation. Only
+    // rebuild after a confirmed failure. Never repeat an unconfirmed payment.
+    if (method === "open" && response.status === "FAILED" && retries > 0) {
+      return this.send(method, args, beforeSend, retries - 1);
+    }
+    if (response.status !== "SUCCESS")
+      throw new Error(`Stellar could not complete this request. Check transaction ${hash}.`);
+    const result = sent.result;
+    return { value: result?.unwrap ? result.unwrap() : result, hash, response };
   }
 
   open({ provider, fee, bond, input, deliverSecs, reviewSecs }, beforeSend) {

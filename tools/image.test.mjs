@@ -1,3 +1,4 @@
+import { Party } from "../web/src/chain.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pixel } from "../web/src/model.js";
@@ -44,4 +45,34 @@ test("catalog binds twenty distinct inputs in order", () => {
 test("a one-row upload reflects its edges", () => {
   const small = luminance([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255], 3, 1);
   assert.deepEqual(Array.from(small.row(223).slice(0, 6)), [76, 150, 29, 150, 76, 150]);
+});
+
+test("a competing open can be rebuilt only after a confirmed failure", async () => {
+  const hashes = [];
+  const outcomes = ["FAILED", "SUCCESS", "NOT_FOUND"];
+  const party = new Party(
+    { publicKey: () => "shop" },
+    {
+      async open() {
+        const status = outcomes.shift();
+        return {
+          sign: async () => {},
+          signed: { hash: () => [outcomes.length] },
+          send: async () => ({
+            sendTransactionResponse: { hash: hashes.at(-1) },
+            getTransactionResponse: { status },
+            get result() {
+              assert.equal(status, "SUCCESS");
+              return 42;
+            },
+          }),
+        };
+      },
+    },
+  );
+  const open = () => party.open({ input, deliverSecs: 90, reviewSecs: 60 }, (hash) => hashes.push(hash));
+  assert.equal((await open()).value, 42);
+  assert.deepEqual(hashes, ["02", "01"]);
+  await assert.rejects(open(), /Check transaction/);
+  assert.deepEqual(hashes, ["02", "01", "00"]);
 });
