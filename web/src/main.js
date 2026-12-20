@@ -5,7 +5,7 @@ import inputUrl from "../../fixtures/input.bin?url";
 import catalogUrl from "../../fixtures/catalog.bin?url";
 import { wall } from "./wall.js";
 import { resize } from "./provider.js";
-import { XLM, CONTRACT, contractUrl, createAccount, opening, txUrl } from "./chain.js";
+import { XLM, CONTRACT, contractUrl, createAccount, ledgerTime, opening, txUrl } from "./chain.js";
 import { IN, Image, OUT, catalog, personalPhoto, clearest, roots } from "./image.js";
 import { pixel } from "./model.js";
 
@@ -15,7 +15,8 @@ const FEE = 10;
 const BOND = 20;
 const CHECKS = 5;
 // A real job would allow hours. The honest demo is short so you can see the payout.
-const REVIEW_SECS = { honest: 45, fake: 900 };
+const REVIEW_SECS = { honest: 45, fake: 900, missing: 900 };
+const MISSING_ROW = 243;
 
 const $ = (id) => document.getElementById(id);
 const photo = $("photo").getContext("2d");
@@ -29,6 +30,9 @@ function remember(state) {
   if (state) sessionStorage.setItem(session, JSON.stringify(state));
   else sessionStorage.removeItem(session);
 }
+// Save the signed hash before submission so a reload can recover the receipt.
+const saveHash = (key) => (hash) => remember({ ...JSON.parse(sessionStorage.getItem(session)), [key]: hash });
+
 async function accounts() {
   if (!buyer)
     [buyer, provider] = await Promise.all(["shop", "provider"].map((role) => createAccount(session + role)));
@@ -267,14 +271,13 @@ function chooseProvider() {
   };
   show(
     element("h2", {}, "Choose a delivery"),
-    text(
-      `The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`,
-    ),
+    text(`The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`),
     element(
       "div",
       { className: "choices" },
-      button("Provider cheats with a basic resize", "wax", () => attempt(() => order("fake"))),
-      button("Provider uses the agreed AI", "main", () => attempt(() => order("honest"))),
+      button("Use a basic resize instead of the agreed AI", "wax", () => attempt(() => order("fake"))),
+      button("Use the agreed AI", "main", () => attempt(() => order("honest"))),
+      button("Provider sends no photos", "", () => attempt(() => order("missing"))),
     ),
     element(
       "div",
@@ -342,7 +345,7 @@ async function compute(kind) {
   const outputs = [];
   for (const { input } of photos) {
     busy(`Enlarging photo ${outputs.length + 1} of ${photos.length}…`);
-    outputs.push(kind === "honest" ? await enlarge(input) : new Image(resize(input), OUT));
+    outputs.push(kind === "fake" ? new Image(resize(input), OUT) : await enlarge(input));
   }
   return outputs;
 }
@@ -351,10 +354,91 @@ async function deliver(id, kind) {
   await showMoney(FEE);
   const outputs = await compute(kind);
   busy("Recording the delivery and deposit on Stellar…");
-  const sent = await provider.deliver(id, outputs);
-  remember({ ...JSON.parse(sessionStorage.getItem(session)), delivery: sent.hash });
-  record(`Order ${id} · Provider submitted the work and deposited ${BOND} XLM`, sent.hash);
-  await inspect(await buyer.job(id), id, kind, outputs);
+  const sent = await provider.deliver(id, outputs, saveHash("delivery"));
+  recordDelivery(id, kind, sent.hash);
+  const job = await buyer.job(id);
+  if (kind === "missing") {
+    references.clear();
+    return missingPhotos(id, job);
+  }
+  await inspect(job, id, kind, outputs);
+}
+
+function recordDelivery(id, kind, hash) {
+  const action = kind === "missing" ? "recorded the results but sent no photos" : "submitted the work";
+  record(`Order ${id} · Provider deposited ${BOND} XLM and ${action}`, hash);
+}
+
+function requestLabel(id, index) {
+  return `Order ${id} · Shop requested row ${MISSING_ROW} of photo ${index + 1}`;
+}
+
+async function missingPhotos(id, job) {
+  $("edge-right").textContent = `Order ${id}`;
+  await showMoney(FEE + BOND);
+  if (!job.answer_by) {
+    const index = photos.length - 1;
+    const request = async () => {
+      busy("Requesting a row on Stellar…");
+      const sent = await buyer.demand(id, MISSING_ROW, index, saveHash("request"));
+      record(requestLabel(id, index), sent.hash);
+      await missingPhotos(id, await buyer.job(id));
+    };
+    return show(
+      element("h2", {}, "No photos received"),
+      text(
+        `The provider recorded the results on Stellar but kept the files. Request row ${MISSING_ROW} of photo ${index + 1} to pause payment. The provider has ${job.answer_secs} seconds to reply.`,
+      ),
+      button("Request a row", "main", () => attempt(request)),
+    );
+  }
+
+  const clock = text("");
+  const claim = button(`Claim ${FEE + BOND} test XLM`, "wax", () =>
+    attempt(async () => {
+      busy("Claiming the payment and deposit…");
+      const sent = await buyer.default(id, saveHash("refund"));
+      await missingRefund(id, sent.hash);
+    }),
+  );
+  show(
+    element("h2", {}, "Payment paused"),
+    text(
+      `The shop requested row ${job.requested} of photo ${job.photo + 1}. If the provider misses the deadline, the shop can claim the payment and deposit.`,
+    ),
+    clock,
+    claim,
+  );
+  // Count from the last closed ledger so the device clock cannot shorten the wait.
+  claim.disabled = true;
+  const deadline = Number(job.answer_by);
+  const remaining = Math.min(Number(job.answer_secs), deadline - (await ledgerTime()));
+  const end = performance.now() + remaining * 1000;
+  while (clock.isConnected) {
+    const left = Math.ceil((end - performance.now()) / 1000);
+    if (left <= 0) {
+      clock.textContent = "Waiting for Stellar to confirm the deadline…";
+      if ((await ledgerTime()) >= deadline) break;
+    } else {
+      clock.textContent = `${left} s left to reply`;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  clock.textContent = "The provider missed the deadline.";
+  claim.disabled = false;
+}
+
+async function missingRefund(id, hash) {
+  await showMoney(0);
+  record(`Order ${id} · No reply in time. Shop received ${FEE + BOND} XLM`, hash);
+  remember(null);
+  show(
+    element("h2", {}, `Shop received ${FEE + BOND} test XLM`),
+    text(
+      `The provider never sent the row. The shop recovered its ${FEE} XLM payment and received the ${BOND} XLM deposit. Network fees are separate.`,
+    ),
+    button("Start another order", "main", chooseProvider),
+  );
 }
 
 async function resume() {
@@ -379,17 +463,20 @@ async function resume() {
     !same(roots(photos.map((p) => p.input)), job.input)
   )
     throw new Error("This order belongs to a different session.");
-  if (!$("log").childElementCount) {
-    record(`Order ${id} · Shop paid ${FEE} XLM into the contract`, state.hash);
-    if (state.delivery)
-      record(`Order ${id} · Provider submitted the work and deposited ${BOND} XLM`, state.delivery);
-  }
+  $("log").replaceChildren();
+  record(`Order ${id} · Shop paid ${FEE} XLM into the contract`, state.hash);
+  if (state.delivery && job.state !== "Open" && job.state !== "Cancelled")
+    recordDelivery(id, kind, state.delivery);
+  if (state.request && job.demands) record(requestLabel(id, job.photo), state.request);
+  if (state.refund && job.state === "Refunded") return missingRefund(id, state.refund);
   if (job.state === "Open") {
     if (Number(job.deliver_by) > Date.now() / 1000) return deliver(id, kind);
     const sent = await buyer.cancel(id);
     record(`Order ${id} · Cancelled after the delivery deadline`, sent.hash);
   }
   if (job.state === "Delivered") {
+    if (kind === "missing" && (job.answer_by || Number(job.review_until) > Date.now() / 1000))
+      return missingPhotos(id, job);
     if (Number(job.review_until) + 6 <= Date.now() / 1000) {
       round = { id };
       await showMoney(FEE + BOND);
@@ -534,7 +621,11 @@ async function dispute(evidence) {
     text(
       `The contract returned the ${FEE} XLM payment and transferred the provider’s ${BOND} XLM deposit to the shop. Network fees are separate.`,
     ),
-    text("The shop can check a few pixels without redoing the whole order. The contract recalculated just one pixel."),
+    text(
+      references.size < photos.length
+        ? "The shop checked a few pixels without redoing the order. The contract recalculated one pixel."
+        : "The shop compared the full order. The contract recalculated one pixel.",
+    ),
     element("div", { className: "row" }, button("Start another order", "main", chooseProvider)),
   );
 }

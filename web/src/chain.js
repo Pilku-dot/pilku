@@ -39,6 +39,11 @@ export async function createAccount(slot) {
   );
 }
 
+export async function ledgerTime() {
+  const ledger = await new rpc.Server(RPC).getLatestLedger();
+  return Number(ledger.closeTime);
+}
+
 // Recover the job number even if the tab reloaded while open was awaiting confirmation.
 export async function opening(hash) {
   const tx = await new rpc.Server(RPC).getTransaction(hash);
@@ -96,11 +101,11 @@ export class Party {
       beforeSend,
     );
   }
-  deliver(id, output) {
-    return this.send("deliver", { id, output: Buffer.from(roots(output)) });
+  deliver(id, output, beforeSend) {
+    return this.send("deliver", { id, output: Buffer.from(roots(output)) }, beforeSend);
   }
-  demand(id, y, photo = 0) {
-    return this.send("demand", { id, photo, y });
+  demand(id, y, photo = 0, beforeSend) {
+    return this.send("demand", { id, photo, y }, beforeSend);
   }
   async show(id, output, y) {
     const sent = await this.send("show", { id, row: Buffer.from(output.record(y)) });
@@ -109,8 +114,8 @@ export class Party {
       .find((e) => scValToNative(e.body.value.topics[0]) === "shown");
     return { ...sent, shown: scValToNative(event.body.value.data) };
   }
-  default(id) {
-    return this.send("default_", { id });
+  default(id, beforeSend) {
+    return this.send("default_", { id }, beforeSend);
   }
   dispute(id, input, output, x, y, photo = 0) {
     const { rows, delivered_row } = evidence(input, output, y);

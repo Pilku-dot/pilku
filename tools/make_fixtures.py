@@ -9,7 +9,7 @@
 model.bin   the AI's weights as whole numbers, so every computer gets the same answer
 input.bin   the small photo, 224 x 224 brightness values
 honest.bin  what the AI makes of it, 672 x 672
-fake.bin    a plain bilinear resize, the demo's cheat
+fake.bin    the demo’s basic bilinear resize
 """
 
 import hashlib

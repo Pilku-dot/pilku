@@ -1,4 +1,4 @@
-// Plays both stories in a real browser against the test network and saves screenshots.
+// Plays all three paths in a real browser against the test network and saves screenshots.
 // Usage: CHROME=/path/to/chrome node tools/browser.mjs [url] [screenshot folder]
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -26,9 +26,9 @@ try {
 
   await page.goto(url);
   await heading(/Choose a delivery/);
-  assert.equal(await page.locator("h1").innerText(), "One wrong pixel gets your money back.");
+  assert.equal(await page.locator("h1").innerText(), "Check AI photo work without redoing it");
   await shot("1-start");
-  await press(/Provider cheats with a basic resize/);
+  await press(/Use a basic resize instead of the agreed AI/);
   await heading(/Review the delivery/);
   const job = await page.locator("#edge-right").innerText();
   await page.reload();
@@ -50,12 +50,12 @@ try {
     await page.locator("#loupe").innerText(),
     /The contract calculated \d+ from the original photo/,
   );
-  assert.match(await page.locator("#step").innerText(), /recalculated just one pixel/);
+  assert.match(await page.locator("#step").innerText(), /recalculated one pixel/);
   await shot("5-refunded");
   assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
 
   await press(/another order/);
-  await press(/Provider uses the agreed AI/);
+  await press(/Use the agreed AI/);
   await press(/random pixels/);
   await heading(/pixels matched the model/);
   await shot("6-honest");
@@ -68,8 +68,37 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(overflow <= 0, `page is ${overflow}px too wide on a phone`);
   await shot("8-phone");
+  await press(/Provider sends no photos/);
+  await heading(/No photos received/);
+  const missing = await page.locator("#edge-right").innerText();
+  await press(/Request a row/);
+  await heading(/Payment paused/);
+  const links = () => page.locator("#log a").evaluateAll((nodes) => nodes.map((a) => a.href));
+  const claim = page.getByRole("button", { name: /Claim 30 test XLM/ });
+  assert.ok(await claim.isDisabled());
+  const countdown = page.getByText(/\d+ s left to reply/);
+  await countdown.waitFor();
+  assert.ok(parseInt(await countdown.innerText(), 10) <= 30);
+  const receipts = await links();
+  assert.equal(receipts.length, 3);
+  await shot("9-waiting");
+  await page.reload();
+  await heading(/Payment paused/);
+  assert.equal(await page.locator("#edge-right").innerText(), missing);
+  assert.deepEqual(await links(), receipts);
+  await press(/Claim 30 test XLM/);
+  await heading(/Shop received 30 test XLM/);
+  const all = await links();
+  assert.equal(new Set(all).size, 4);
+  for (const href of all)
+    assert.match(href, /^https:\/\/stellar\.expert\/explorer\/testnet\/tx\/[0-9a-f]{64}$/);
+  assert.match(await page.locator("#step").innerText(), /never sent the row/);
+  assert.equal(await page.locator("#money-held").innerText(), "0");
+  assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot("10-timeout");
   assert.deepEqual(problems, []);
-  console.log("Both stories passed in the browser.");
+  console.log("All three paths passed in the browser.");
 } finally {
   await browser.close();
 }

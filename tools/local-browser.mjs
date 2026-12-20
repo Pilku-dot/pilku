@@ -59,7 +59,7 @@ try {
   );
   const digest = await crypto.subtle.digest("SHA-256", honest.pixels);
   assert.deepEqual(encoded, Array.from(new Uint8Array(digest)));
-  await click(/Provider cheats with a basic resize/);
+  await click(/Use a basic resize instead of the agreed AI/);
   await step.getByText(/faucet is busy/).waitFor({ timeout: 5000 });
   offline = true;
   await click("Try again");
