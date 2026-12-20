@@ -25,40 +25,44 @@ try {
   const heading = (name) => page.getByRole("heading", { name }).waitFor({ timeout: 90_000 });
 
   await page.goto(url);
-  await heading(/What will the provider do/);
+  await heading(/Choose an enlargement method/);
   await shot("1-start");
-  await press(/Cheat/);
-  await heading(/Is it the real thing/);
+  await press(/Use a basic resize/);
+  await heading(/Review the delivery/);
   const job = await page.locator("#edge-right").innerText();
   await page.reload();
-  await heading(/Is it the real thing/);
+  await heading(/Review the delivery/);
   assert.equal(await page.locator("#edge-right").innerText(), job);
   assert.equal(await page.locator("#wall button").count(), 20);
   await shot("2-delivered");
   await press(/random pixels/);
-  await heading(/checked pixels? (is|are) wrong/);
+  await heading(/pixels? differed from the model/);
   await shot("3-wrong");
-  await press(/every wrong pixel/);
+  await press(/Show differences/);
   await page.locator("#marks.on-map").waitFor();
   await shot("4-map");
-  await press(/clearest mistake/);
+  await press(/largest difference/);
   await page.locator("#marks:not(.on-map)").waitFor();
   await press(/Dispute this pixel/);
-  await heading(/You got 30 XLM/);
+  await heading(/Shop received 30 test XLM/);
+  assert.match(
+    await page.locator("#loupe").innerText(),
+    /The contract calculated \d+ from the original photo/,
+  );
   await shot("5-refunded");
   assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
 
-  await press(/another job/);
-  await press(/real AI/);
+  await press(/another order/);
+  await press(/Use the AI model/);
   await press(/random pixels/);
-  await heading(/pixels are right/);
+  await heading(/pixels matched the model/);
   await shot("6-honest");
   await press(/Pay the provider/);
-  await heading(/provider got paid/);
+  await heading(/Payment sent to the provider/);
   await shot("7-paid");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await press(/another job/);
+  await press(/another order/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(overflow <= 0, `page is ${overflow}px too wide on a phone`);
   await shot("8-phone");

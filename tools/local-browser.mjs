@@ -23,7 +23,7 @@ try {
   await page.goto(url);
   const click = (name) => page.getByRole("button", { name }).click({ timeout: 8000 });
   const step = page.locator("#step");
-  await step.getByText(/What will the provider do/).waitFor();
+  await step.getByText(/Choose an enlargement method/).waitFor();
   await click(/Use one photo/);
   assert.equal(await page.locator("#wall").isVisible(), false);
   const sample = await page.locator("#photo").screenshot();
@@ -34,7 +34,7 @@ try {
   await click("Compare basic resize");
   await click("See AI enlargement");
   assert.equal(requests, 0);
-  await click("Back to the shop");
+  await click("Back to sample photos");
   // Execute the shipped WebAssembly in Chromium. Compare every byte.
   const encoded = await page.evaluate(
     async ({ wasm, model, input }) => {
@@ -59,12 +59,12 @@ try {
   );
   const digest = await crypto.subtle.digest("SHA-256", honest.pixels);
   assert.deepEqual(encoded, Array.from(new Uint8Array(digest)));
-  await click(/Cheat/);
+  await click(/Use a basic resize/);
   await step.getByText(/faucet is busy/).waitFor({ timeout: 5000 });
   offline = true;
   await click("Try again");
   await step.getByText(/reach the test network/).waitFor({ timeout: 5000 });
-  await click("Back to the shop");
+  await click("Back to sample photos");
   assert.equal(await page.locator("#wall button").count(), 20);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(failures, []);

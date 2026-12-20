@@ -31,7 +31,7 @@ export function wall(photos, select) {
       tile.dataset.result = wrong || tile.dataset.result === "wrong" ? "wrong" : "ok";
       tile.setAttribute(
         "aria-label",
-        `Photo ${index + 1}, ${tile.dataset.result === "wrong" ? "mistake found" : "checked"}`,
+        `Photo ${index + 1}, ${tile.dataset.result === "wrong" ? "brightness mismatch" : "checked"}`,
       );
     },
   };

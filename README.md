@@ -1,10 +1,8 @@
 # Pixel Court
 
-**A shop pays for 20 AI enlargements. One proven wrong pixel refunds the entire order.**
+Pixel Court lets a shop check photo enlargements before paying a provider. The shop can compare a few pixels with the output of the AI model specified in the order.
 
-A shop outsources a catalog of photos. A provider can save time by substituting a basic resize for the agreed AI. How can the shop check the work without running the full model again?
-
-Pixel Court lets the shop check a few pixels locally. In a dispute, a Stellar contract recalculates just one pixel. The shop gets its payment and the provider’s deposit if the pixel is wrong. If review ends without a successful challenge or a pending request, the provider can collect both.
+If the shop disputes a pixel, a Stellar contract calculates its brightness from the original photo. A confirmed difference refunds the whole order and transfers the provider’s deposit to the shop. After the review period, the provider can collect both amounts if no dispute succeeded and no request for a missing row is pending.
 
 ## How to run
 
@@ -14,13 +12,16 @@ Use Node.js 22.13.1 and npm 10 or a compatible release. Start each command in th
 cd web && npm ci && npm run dev
 ```
 
-Open the local URL printed by Vite.
+Open the local URL printed by Vite. Your browser plays both roles and computes the enlargements on your device.
 
-- **Try a refund.** Choose **Cheat with a basic resize**, check five random pixels, then dispute a mismatch. For the coffee example, choose **Use one photo** first. **Find the clearest mistake** compares the entire photo. The coffee example gives 166 instead of 255.
-- **Try a payout.** Choose **Use the real AI**, check the delivery and wait for the payment button. Review lasts 45 seconds for this path and 15 minutes for the shortcut. A reload in the same tab can recover the order. Closing the tab can lose the temporary keys.
-- **Try your own photo.** Compare both enlargements locally. No upload or payment occurs. Public disputes reveal image rows, so the payment demo uses only [sample photos](fixtures/SOURCES.md).
+- **Review a delivery.** Select **Use a basic resize**, then **Check 5 random pixels**. For a batch, the browser checks one pixel in each of five photos. If it finds a difference, select **Dispute this pixel** to send it to the contract.
+- **Reproduce the coffee example.** Select **Use one photo** before starting the basic resize. After a sample finds a difference, choose **Find the largest difference**. At (353, 243), the basic resize produced a brightness of 166 and the model produced 255.
+- **Pay the provider.** Select **Use the AI model**, check the delivery and choose **Pay the provider** when the review period ends.
+- **Compare a personal photo.** Select **Preview your own photo**. This runs locally without a payment. Disputes publish image rows, so only the [sample photos](fixtures/SOURCES.md) are used on the test network.
 
-The browser plays both roles. A worker computes each AI enlargement locally. The shop checks one random pixel on each of five different photos in the batch. Five checks can easily miss an isolated error. **Show every wrong pixel** and **Find the clearest mistake** run the full model for the photo under inspection.
+A small sample can miss isolated changes. **Show differences on the photo** and **Find the largest difference** compare every pixel in the photo under review.
+
+The demo allows 45 seconds for review when you choose the AI model and 15 minutes when you choose a basic resize. Reloading the same tab can restore the order. Closing the tab can erase the temporary account keys.
 
 ## Verified on Stellar testnet
 
@@ -45,9 +46,17 @@ The [contract](contract/src/lib.rs) accepts 1 to 100 photos. Each party records 
 
 A dispute provides up to 11 original rows, one delivered row and their proofs. The [contract model](contract/src/model.rs) uses integer arithmetic to compute one brightness value from an 11 × 11 neighborhood. Anyone may submit evidence. A successful dispute always pays the original buyer.
 
-**Missing delivery.** The buyer can cancel after the delivery deadline if the provider never commits results. After commitment, the buyer can request up to three output rows per job during review. A request blocks payout. The provider has 60 seconds to publish the row and proof. An answer leaves at least 60 seconds for review. After an unanswered deadline anyone can trigger a refund of both amounts. The buyer pays to request and the provider pays to answer in the test script. These calls are available through the [client](web/src/chain.js) and the end-to-end test. Three rows cannot guarantee receipt of a whole file.
+### Missing photos
 
-**Scope.** This prototype verifies one small model, which enlarges brightness by 3× from inputs up to 224 × 224. A mismatch proves the output differs from the agreed model. It cannot establish intent or which software produced the result. The demo does not implement a remote photo transfer service.
+If the provider misses the delivery deadline without recording any results, the buyer can cancel. If the provider recorded the results but a photo is missing, the buyer can request up to three rows per order through the [client](web/src/chain.js).
+
+Each request pauses payment. The provider has 60 seconds to publish the row and its proof. The buyer then has at least 60 seconds to review it. If the provider misses the deadline, anyone can trigger a refund of both amounts to the buyer. In the end-to-end test, the buyer pays the request fee and the provider pays the response fee.
+
+This check covers only the requested rows. It cannot guarantee delivery of every file.
+
+### Model limits
+
+The prototype supports a single model that triples the width and height of a grayscale photo. The largest input is 224 × 224 pixels. The contract can confirm a difference in brightness. It cannot tell which software produced the result or why it differs. The demo handles both sides of the order in one browser and does not transfer files between devices.
 
 ## Reproduce the checks
 
