@@ -1,73 +1,82 @@
 # Pixel Court
 
-**Pay for AI photo work. One wrong pixel gets your money back.**
+**A shop pays for 20 AI enlargements. One proven wrong pixel refunds the entire order.**
 
-You pay someone to run a specific AI on your photo. They could run something cheaper and keep the difference, and you would have a hard time proving it. Pixel Court is a Stellar contract that can check.
+A shop outsources a catalog of photos. A provider can save time by substituting a basic resize for the agreed AI. How can the shop check the work without running the full model again?
 
-1. **Lock.** The buyer locks the payment. The provider delivers and locks a deposit.
-2. **Check.** The buyer recalculates a few random pixels on their own device.
-3. **Dispute.** If a pixel is wrong, the buyer sends that one pixel to the contract. The contract runs the AI itself, for that pixel only.
-4. **Payout.** Wrong pixel: the buyer gets the payment and the deposit. No wrong pixel proven in time: the provider gets both.
+Pixel Court lets the shop check a few pixels locally. In a dispute, a Stellar contract recalculates just one pixel. The shop gets its payment and the provider’s deposit if the pixel is wrong. If review ends without a successful challenge or a pending request, the provider can collect both.
 
-Missing a photo? During review the buyer can request up to three output rows per job. Each request blocks payout. The provider has 60 seconds to publish the row and its proof. The buyer then has at least 60 seconds to check it. Anyone can trigger a refund of both amounts if an answer is late. The requester pays the request fee and the provider pays to answer. These requests test availability of selected rows. They cannot guarantee receipt of an entire file.
+## How to run
 
-## See it on Stellar
-
-Original single-photo testnet contract before row requests: [`CABCCOXN…ZRSQ`](https://stellar.expert/explorer/testnet/contract/CABCCOXN2EB5VNUQNVGBLQWJBQBHJCWQR4EZD5LMH5C5EJNTFYW7ZRSQ)
-
-| What happened | Transaction | Network fee |
-|---|---|---|
-| Buyer locked 10 XLM | [54d976f3](https://stellar.expert/explorer/testnet/tx/54d976f3fb189ce9349bab36b79e404250167cb47a5b4a42f7f9623040fe9e26) | 0.2227 XLM |
-| Provider delivered a fake, locked 20 XLM | [984bd9e6](https://stellar.expert/explorer/testnet/tx/984bd9e66afbbf180475e193f25efa055e6e7a2d23f05fee6168969c8cbacc80) | 0.0009 XLM |
-| Contract found 166 where the AI makes 255, buyer got 30 XLM | [25ae1ade](https://stellar.expert/explorer/testnet/tx/25ae1ade0dd9db23b6d7843d713a9545293f2fbbc8fb36598f512326fd393876) | 0.0072 XLM |
-| In another job, an honest provider was paid | [9a26649a](https://stellar.expert/explorer/testnet/tx/9a26649a939954990170f33184e366543675195927e635b04bd9fb44107c0799) | 0.0008 XLM |
-
-## Run it
-
-The page needs no wallet. It creates two test accounts with test money.
+Use Node.js 22.13.1 and npm 10 or a compatible release. Start each command in the project root. No wallet, API key or environment variables are required. The demo uses disposable accounts and test XLM only. Internet access is required for payments.
 
 ```bash
 cd web && npm ci && npm run dev
 ```
 
-Contract tests (Rust 1.95):
+Open the local URL printed by Vite.
+
+- **Try a refund.** Choose **Cheat with a basic resize**, check five random pixels, then dispute a mismatch. For the coffee example, choose **Use one photo** first. **Find the clearest mistake** compares the entire photo. The coffee example gives 166 instead of 255.
+- **Try a payout.** Choose **Use the real AI**, check the delivery and wait for the payment button. Review lasts 45 seconds for this path and 15 minutes for the shortcut. A reload in the same tab can recover the order. Closing the tab can lose the temporary keys.
+- **Try your own photo.** Compare both enlargements locally. No upload or payment occurs. Public disputes reveal image rows, so the payment demo uses only [sample photos](fixtures/SOURCES.md).
+
+The browser plays both roles. A worker computes each AI enlargement locally. The shop checks one random pixel on each of five different photos in the batch. Five checks can easily miss an isolated error. **Show every wrong pixel** and **Find the clearest mistake** run the full model for the photo under inspection.
+
+## Verified on Stellar testnet
+
+Contract [`CCTRCDUCEZXCQ7H7XMSMYE6WOWOZ7H44ZWJQ7GUIAYQ3UYYEDGSGJKXL`](https://stellar.expert/explorer/testnet/contract/CCTRCDUCEZXCQ7H7XMSMYE6WOWOZ7H44ZWJQ7GUIAYQ3UYYEDGSGJKXL)
+
+These are separate testnet jobs. The first three transactions cover one batch with exactly one altered pixel. The batch dispute was 7,100 bytes and declared 166,605,393 instructions. Fees are amounts charged in these runs and can vary.
+
+| Job | Transaction | Fee in test XLM |
+|---|---|---:|
+| 0 | [Shop locked 10 XLM for 20 photos](https://stellar.expert/explorer/testnet/tx/ab1fa793db4980cc96ad57af1d7f5695f3bc39679f92814ff20989e8cfd792b4) | 0.4317873 |
+| 0 | [Provider committed the results and locked 20 XLM](https://stellar.expert/explorer/testnet/tx/53219c42ce07b0af2dc627556a7ab2499088cfb3c35f339a1ad3de6027eea22e) | 0.1945028 |
+| 0 | [Photo 20, pixel (353, 243) returned 30 XLM to the shop](https://stellar.expert/explorer/testnet/tx/d1ae80702d703745a4952c5f66c8d622e49c3c133c48f1101cea6a8e87f57422) | 0.0073056 |
+| 1 | [Shop requested a missing row](https://stellar.expert/explorer/testnet/tx/fc6fbe91cd5f61c87435b4dd1bc81f64647b6df289e42799964f486c171c5f44) | 0.0004012 |
+| 1 | [Provider published the row](https://stellar.expert/explorer/testnet/tx/1a754e9ea059b238cdcd4d37d32b945706f71bf5245ce2c0f90b8affb87989bf) | 0.0010763 |
+| 1 | [Published row proved the mismatch](https://stellar.expert/explorer/testnet/tx/551842da7d70c8a0cf9142437bf895145ff010fda85d8791a54e959f4090175b) | 0.0072524 |
+| 2 | [No answer in time, shop refunded](https://stellar.expert/explorer/testnet/tx/fc579200d4829ae6bc04b6de68630891baa8574a9a389b0f3816ca75d7981d26) | 0.0008071 |
+| 3 | [Honest provider paid after review](https://stellar.expert/explorer/testnet/tx/a9393888c7bbbcd6aee8b6a7280cfedc046f571decaa0dbe1094717a01c0cc14) | 0.0008071 |
+
+## What the contract checks
+
+The [contract](contract/src/lib.rs) accepts 1 to 100 photos. Each party records one ordered list of 32-byte fingerprints, one per photo. At 20 photos both lists together take 1,280 bytes. Each fingerprint is the root of a tree of row hashes. The photo’s position identifies the input and output to check.
+
+A dispute provides up to 11 original rows, one delivered row and their proofs. The [contract model](contract/src/model.rs) uses integer arithmetic to compute one brightness value from an 11 × 11 neighborhood. Anyone may submit evidence. A successful dispute always pays the original buyer.
+
+**Missing delivery.** The buyer can cancel after the delivery deadline if the provider never commits results. After commitment, the buyer can request up to three output rows per job during review. A request blocks payout. The provider has 60 seconds to publish the row and proof. An answer leaves at least 60 seconds for review. After an unanswered deadline anyone can trigger a refund of both amounts. The buyer pays to request and the provider pays to answer in the test script. These calls are available through the [client](web/src/chain.js) and the end-to-end test. Three rows cannot guarantee receipt of a whole file.
+
+**Scope.** This prototype verifies one small model, which enlarges brightness by 3× from inputs up to 224 × 224. A mismatch proves the output differs from the agreed model. It cannot establish intent or which software produced the result. The demo does not implement a remote photo transfer service.
+
+## Reproduce the checks
+
+After the web install, run the browser logic tests, including all 451,584 reference pixels, and build the static site in `web/dist`.
 
 ```bash
-cd contract && cargo test
+cd web && npm test && npm run build
 ```
 
-The full story on the test network, from the command line:
+Run the live testnet scenarios with temporary accounts. This takes a few minutes and includes a real wait for the response and review deadlines.
 
 ```bash
 cd web && npm run e2e
 ```
 
-To install your own copy of the contract, with Stellar CLI 30.1.0 on your path:
+With rustup and Rust 1.95.0, run the contract tests. The toolchain file includes the WebAssembly target.
 
 ```bash
-./tools/deploy.sh
+cd contract && cargo test
 ```
 
-## How one pixel can settle it
+Rebuild the browser worker’s bundled model runner from [Rust source](tools/provider.rs) with that toolchain.
 
-- **Same answer everywhere.** The AI's weights are whole numbers, not decimals, so a browser, a server and the contract all get exactly the same result.
-- **One pixel is cheap.** Each output pixel depends on an 11 × 11 patch of the small photo. The contract recalculates that patch through all four layers of the AI, 119,652 bytes of weights.
-- **Nobody can change the evidence.** Both photos are fixed in advance by a hash of their rows. The contract accepts only rows that belong to the photos in that job.
-- **Nothing to steal.** Anyone can submit a dispute, but the money always goes to the buyer.
+```bash
+./tools/build-provider.sh
+```
 
-| Path | What it holds |
-|---|---|
-| [contract/src/lib.rs](contract/src/lib.rs) | Jobs, money, deadlines, evidence checks |
-| [contract/src/model.rs](contract/src/model.rs) | The AI, one pixel at a time |
-| [web/src](web/src) | The page, and the same checks in the browser |
-| [tools](tools) | Deploy, end-to-end runs, and the script that rebuilds the model files |
+[Stellar testnet resets](https://developers.stellar.org/docs/networks) can erase deployments. The [deployment script](tools/deploy.sh) uses Stellar CLI 30.1.0 to deploy a fresh testnet contract, install the model and update [the client configuration](web/src/deployment.json). After a reset, rerun the live tests, replace the links above and rebuild the site.
 
-## What it doesn't do yet
+## Credits and license
 
-- It judges one AI model, on brightness, for photos up to 224 × 224.
-- Random checks catch a provider who fakes most of a photo. They will often miss a handful of changed pixels.
-- The demo's two deliveries were made beforehand by [tools/make_fixtures.py](tools/make_fixtures.py).
-
-## Credits
-
-The AI is the [sub-pixel super-resolution network](https://github.com/onnx/models/tree/main/validated/vision/super_resolution/sub_pixel_cnn_2016) from the ONNX Model Zoo (Apache-2.0), converted to whole numbers. The coffee photo is by Rachel Michetti (CC0), from scikit-image. The idea of settling disputed AI work by recalculating a small part comes from [opML](https://arxiv.org/abs/2401.17555) and [Verde](https://arxiv.org/abs/2502.19405).
+[Apache-2.0](LICENSE). The [ONNX Model Zoo super-resolution model](https://huggingface.co/onnxmodelzoo/super-resolution-10) is Apache-2.0. We converted the weights to integers with [the reference script](tools/make_fixtures.py). The [sample photos](fixtures/SOURCES.md) are CC0. Archivo is distributed under the [SIL Open Font License](web/public/Archivo-LICENSE.txt). [opML](https://arxiv.org/abs/2401.17555) and [Verde](https://arxiv.org/abs/2502.19405) inspired the idea of recalculating only the disputed part of the work.
