@@ -25,20 +25,20 @@ The demo allows 45 seconds for review when you choose the AI model and 15 minute
 
 ## Verified on Stellar testnet
 
-Contract [`CCTRCDUCEZXCQ7H7XMSMYE6WOWOZ7H44ZWJQ7GUIAYQ3UYYEDGSGJKXL`](https://stellar.expert/explorer/testnet/contract/CCTRCDUCEZXCQ7H7XMSMYE6WOWOZ7H44ZWJQ7GUIAYQ3UYYEDGSGJKXL)
+Contract [`CCD6WTW7CM3MESGU3Y4M2OXJXOZGQLTQSH4F6POZ5AWLPTIYGFI3TWEH`](https://stellar.expert/explorer/testnet/contract/CCD6WTW7CM3MESGU3Y4M2OXJXOZGQLTQSH4F6POZ5AWLPTIYGFI3TWEH)
 
-These are separate testnet jobs. The first three transactions cover one batch with exactly one altered pixel. The batch dispute was 7,100 bytes and declared 166,605,393 instructions. Fees are amounts charged in these runs and can vary.
+These are separate testnet jobs. The first three transactions cover one batch with exactly one altered pixel. The batch dispute was 7,100 bytes and declared 166,613,703 instructions. Fees are amounts charged in these runs and can vary.
 
 | Job | Transaction | Fee in test XLM |
 |---|---|---:|
-| 0 | [Shop locked 10 XLM for 20 photos](https://stellar.expert/explorer/testnet/tx/ab1fa793db4980cc96ad57af1d7f5695f3bc39679f92814ff20989e8cfd792b4) | 0.4317873 |
-| 0 | [Provider committed the results and locked 20 XLM](https://stellar.expert/explorer/testnet/tx/53219c42ce07b0af2dc627556a7ab2499088cfb3c35f339a1ad3de6027eea22e) | 0.1945028 |
-| 0 | [Photo 20, pixel (353, 243) returned 30 XLM to the shop](https://stellar.expert/explorer/testnet/tx/d1ae80702d703745a4952c5f66c8d622e49c3c133c48f1101cea6a8e87f57422) | 0.0073056 |
-| 1 | [Shop requested a missing row](https://stellar.expert/explorer/testnet/tx/fc6fbe91cd5f61c87435b4dd1bc81f64647b6df289e42799964f486c171c5f44) | 0.0004012 |
-| 1 | [Provider published the row](https://stellar.expert/explorer/testnet/tx/1a754e9ea059b238cdcd4d37d32b945706f71bf5245ce2c0f90b8affb87989bf) | 0.0010763 |
-| 1 | [Published row proved the mismatch](https://stellar.expert/explorer/testnet/tx/551842da7d70c8a0cf9142437bf895145ff010fda85d8791a54e959f4090175b) | 0.0072524 |
-| 2 | [No answer in time, shop refunded](https://stellar.expert/explorer/testnet/tx/fc579200d4829ae6bc04b6de68630891baa8574a9a389b0f3816ca75d7981d26) | 0.0008071 |
-| 3 | [Honest provider paid after review](https://stellar.expert/explorer/testnet/tx/a9393888c7bbbcd6aee8b6a7280cfedc046f571decaa0dbe1094717a01c0cc14) | 0.0008071 |
+| 4 | [Shop locked 10 XLM for 20 photos](https://stellar.expert/explorer/testnet/tx/d37c8be3d8431869ec4ae18d19e41b117d4481f72ca159b5a33126cdef69ef75) | 0.4107898 |
+| 4 | [Provider committed the results and locked 20 XLM](https://stellar.expert/explorer/testnet/tx/065092609b79386cac6c479bc20110f977057bf04a57e4c34f47c90f58c0a1c1) | 0.2137848 |
+| 4 | [Photo 20, pixel (353, 243) returned 30 XLM to the shop](https://stellar.expert/explorer/testnet/tx/f739c162745f34918bbabd3a9e00da1bd0985978749d3802e9064eb1b262c444) | 0.0073072 |
+| 5 | [Shop requested a missing row](https://stellar.expert/explorer/testnet/tx/d6c2362ac7f5f0028fe963a564794125b734d0c663f9aa26d7dd10301d68e9a7) | 0.0004027 |
+| 5 | [Provider published the row](https://stellar.expert/explorer/testnet/tx/8566b27994323243fd674710a5bdd28943f695b4dfa584991e6d0f32805ac648) | 0.0010779 |
+| 5 | [Published row proved the mismatch](https://stellar.expert/explorer/testnet/tx/0bcf6e90992be896c101a8f14df9596cd7d590b9a5507e8eeeedd0ef6f8070fc) | 0.0072539 |
+| 6 | [No answer in time, shop refunded](https://stellar.expert/explorer/testnet/tx/be26b3698110d5c984607f87ad19d73cc16418986fd86a817832cfe7d81056c7) | 0.0008086 |
+| 7 | [Honest provider paid after review](https://stellar.expert/explorer/testnet/tx/7b09ebe06e56713a0924d4281ea98ca8a07b01469589fbf9cd66baa20e5890ba) | 0.0008086 |
 
 ## What the contract checks
 
@@ -50,7 +50,9 @@ A dispute provides up to 11 original rows, one delivered row and their proofs. T
 
 If the provider misses the delivery deadline without recording any results, the buyer can cancel. If the provider recorded the results but a photo is missing, the buyer can request up to three rows per order through the [client](web/src/chain.js).
 
-Each request pauses payment. The provider has 60 seconds to publish the row and its proof. The buyer then has at least 60 seconds to review it. If the provider misses the deadline, anyone can trigger a refund of both amounts to the buyer. In the end-to-end test, the buyer pays the request fee and the provider pays the response fee.
+The buyer sets the response time when opening the order. The provider can check the terms before accepting them by delivering and depositing funds. The contract allows 1 second to 24 hours. For a real order the parties should agree on hours so the provider can respond even if a request arrives overnight. The browser demo uses 30 seconds. The test script uses 30 or 60 seconds.
+
+A request pauses payment. The provider must publish the row and its proof before the deadline. After a valid answer, the buyer has at least the agreed response time to review it. If the deadline passes without an answer, anyone can trigger a refund of both amounts to the buyer. In the test script the buyer pays the request fee and the provider pays the response fee.
 
 This check covers only the requested rows. It cannot guarantee delivery of every file.
 

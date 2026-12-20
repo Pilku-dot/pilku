@@ -28,6 +28,7 @@ const terms = {
   input,
   deliverSecs: 600,
   reviewSecs: REVIEW,
+  answerSecs: 60,
 };
 
 // Twenty different photos, one changed pixel in the final photo.
@@ -70,21 +71,26 @@ assert.equal(await provider.balance(), before[1]);
 log(`buyer got ${gained.toFixed(4)} XLM back (30 minus network fees)`);
 
 // 2. Withholding the requested row costs the provider its deposit.
-sent = await buyer.open(terms);
+sent = await buyer.open({ ...terms, answerSecs: 30 });
 const silent = sent.value;
 log(`job ${silent} opened`, sent);
 log("provider committed but withheld the image", await provider.deliver(silent, honest));
-log("buyer requested missing row", await buyer.demand(silent, 243));
+const request = await buyer.demand(silent, 243);
+log("buyer requested missing row", request);
+const pending = await buyer.job(silent);
+assert.equal(pending.answer_secs, 30n);
+assert.equal(pending.answer_by, BigInt(request.response.createdAt) + pending.answer_secs);
 
 // 3. An honest provider cannot be punished and gets paid.
-sent = await buyer.open(terms);
+const payoutReview = 30;
+sent = await buyer.open({ ...terms, reviewSecs: payoutReview });
 const fair = sent.value;
 log(`job ${fair} opened`, sent);
 log("honest image delivered, bond locked", await provider.deliver(fair, honest));
 await assert.rejects(buyer.dispute(fair, input, honest, 353, 243), /matches the agreed model/);
 await assert.rejects(buyer.dispute(fair, input, fake, 353, 243), /does not belong to this job/);
 log("false dispute refused");
-await new Promise((resolve) => setTimeout(resolve, (REVIEW + 8) * 1000));
+await new Promise((resolve) => setTimeout(resolve, (payoutReview + 8) * 1000));
 const held = await provider.balance();
 log("review window over, provider paid", await buyer.settle(fair));
 assert.equal((await provider.balance()) - held, 30);

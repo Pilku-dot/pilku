@@ -21,14 +21,15 @@ use soroban_sdk::{
 
 /// Storage is rented by the ledger. One day, at one ledger every 5 seconds.
 const DAY: u32 = 17_280;
-/// A job lasts at most 14 days. Renew anything with less than 20 days left, up to 30.
-const RENEW_BELOW: u32 = 20 * DAY;
+/// Delivery and review take up to 14 days. Three requests can add two days
+/// each (answer and further review). Keep one extra day at this ledger rate.
+const RENEW_BELOW: u32 = 21 * DAY;
 const RENEW_TO: u32 = 30 * DAY;
 /// Whoever installs the model prepays its storage, so that ordinary jobs stay cheap.
 const INSTALL_FOR: u32 = 120 * DAY;
 const MAX_PHOTOS: u32 = 100;
 const MAX_DEMANDS: u32 = 3;
-const RESPONSE: u64 = 60;
+const MAX_ANSWER: u64 = 24 * 60 * 60;
 const MAX_WINDOW: u64 = 7 * 24 * 60 * 60;
 
 /// A row as it arrives: its pixels, then the sibling hashes from leaf to root.
@@ -90,6 +91,8 @@ pub struct Job {
     pub state: State,
     pub deliver_by: u64,
     pub review_secs: u64,
+    /// Time to answer each request and minimum review time after an answer.
+    pub answer_secs: u64,
     /// Zero until the provider delivers.
     pub review_until: u64,
     pub demands: u32,
@@ -206,6 +209,7 @@ impl PixelCourt {
         input: Bytes,
         deliver_secs: u64,
         review_secs: u64,
+        answer_secs: u64,
     ) -> Result<u32, Error> {
         buyer.require_auth();
         let window = 1..=MAX_WINDOW;
@@ -217,6 +221,7 @@ impl PixelCourt {
             || fee.checked_add(bond).is_none()
             || !window.contains(&deliver_secs)
             || !window.contains(&review_secs)
+            || !(1..=MAX_ANSWER).contains(&answer_secs)
         {
             return Err(Error::BadTerms);
         }
@@ -236,6 +241,7 @@ impl PixelCourt {
             state: State::Open,
             deliver_by: env.ledger().timestamp() + deliver_secs,
             review_secs,
+            answer_secs,
             review_until: 0,
             demands: 0,
             requested: 0,
@@ -254,7 +260,7 @@ impl PixelCourt {
         Ok(id)
     }
 
-    /// The provider commits to the output image and locks the bond.
+    /// By delivering, the provider accepts the immutable terms and locks the bond.
     pub fn deliver(env: Env, id: u32, output: Bytes) -> Result<(), Error> {
         let mut job = load(&env, id)?;
         job.provider.require_auth();
@@ -300,7 +306,7 @@ impl PixelCourt {
         job.demands += 1;
         job.photo = photo;
         job.requested = y;
-        job.answer_by = now + RESPONSE;
+        job.answer_by = now + job.answer_secs;
         save(&env, id, &job);
         Requested {
             id,
@@ -334,7 +340,7 @@ impl PixelCourt {
             OUT_LEVELS,
         )?;
         job.answer_by = 0;
-        job.review_until = job.review_until.max(now + RESPONSE);
+        job.review_until = job.review_until.max(now + job.answer_secs);
         save(&env, id, &job);
         Shown {
             id,

@@ -80,7 +80,7 @@ export class Party {
     return { value: result?.unwrap ? result.unwrap() : result, hash, response };
   }
 
-  open({ provider, fee, bond, input, deliverSecs, reviewSecs }, beforeSend) {
+  open({ provider, fee, bond, input, deliverSecs, reviewSecs, answerSecs }, beforeSend) {
     return this.send(
       "open",
       {
@@ -91,6 +91,7 @@ export class Party {
         input: Buffer.from(roots(input)),
         deliver_secs: BigInt(deliverSecs),
         review_secs: BigInt(reviewSecs),
+        answer_secs: BigInt(answerSecs),
       },
       beforeSend,
     );

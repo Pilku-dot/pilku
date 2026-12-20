@@ -53,7 +53,8 @@ test("a competing open can be rebuilt only after a confirmed failure", async () 
   const party = new Party(
     { publicKey: () => "shop" },
     {
-      async open() {
+      async open(terms) {
+        assert.equal(terms.answer_secs, 37n);
         const status = outcomes.shift();
         return {
           sign: async () => {},
@@ -70,7 +71,8 @@ test("a competing open can be rebuilt only after a confirmed failure", async () 
       },
     },
   );
-  const open = () => party.open({ input, deliverSecs: 90, reviewSecs: 60 }, (hash) => hashes.push(hash));
+  const open = () =>
+    party.open({ input, deliverSecs: 90, reviewSecs: 60, answerSecs: 37 }, (hash) => hashes.push(hash));
   assert.equal((await open()).value, 42);
   assert.deepEqual(hashes, ["02", "01"]);
   await assert.rejects(open(), /Check transaction/);

@@ -329,6 +329,7 @@ async function order(kind) {
       input: photos.map((p) => p.input),
       deliverSecs: 900,
       reviewSecs: REVIEW_SECS[kind],
+      answerSecs: 30,
     },
     (hash) => remember({ ...state, hash }),
   );

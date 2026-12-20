@@ -101,8 +101,16 @@ impl Court {
     }
     fn open(&self) -> u32 {
         let root = self.input.root(&self.env);
-        self.client
-            .open(&self.buyer, &self.provider, &FEE, &BOND, &root, &60, &60)
+        self.client.open(
+            &self.buyer,
+            &self.provider,
+            &FEE,
+            &BOND,
+            &root,
+            &60,
+            &60,
+            &60,
+        )
     }
     fn delivered(&self, image: &Image) -> u32 {
         let id = self.open();
@@ -309,7 +317,16 @@ fn bad_terms_are_refused() {
     let root = c.input.root(&c.env);
     let open = |fee: i128, bond: i128, deliver: u64, review: u64| {
         c.client
-            .try_open(&c.buyer, &c.provider, &fee, &bond, &root, &deliver, &review)
+            .try_open(
+                &c.buyer,
+                &c.provider,
+                &fee,
+                &bond,
+                &root,
+                &deliver,
+                &review,
+                &60,
+            )
             .unwrap_err()
             .unwrap()
     };
@@ -354,8 +371,49 @@ fn only_the_agreed_model_can_be_installed() {
     // And no job can be opened until it is there.
     let who = Address::generate(&env);
     let root = Bytes::from_array(&env, &[0; 32]);
-    let result = client.try_open(&who, &who, &FEE, &BOND, &root, &60, &60);
+    let result = client.try_open(&who, &who, &FEE, &BOND, &root, &60, &60, &60);
     assert_eq!(result, Err(Ok(Error::WrongModel)));
+}
+
+#[test]
+fn answer_time_is_part_of_the_order() {
+    let c = Court::new();
+    let root = c.input.root(&c.env);
+    let open = |secs| {
+        c.client
+            .try_open(&c.buyer, &c.provider, &FEE, &BOND, &root, &60, &60, &secs)
+    };
+    for secs in [0, MAX_ANSWER + 1, u64::MAX] {
+        assert_eq!(open(secs), Err(Ok(Error::BadTerms)));
+    }
+    // An early answer cannot cut the original review period short.
+    let early = open(10).unwrap().unwrap();
+    c.client.deliver(&early, &c.honest.root(&c.env));
+    let original_end = c.client.job(&early).review_until;
+    c.client.demand(&early, &0, &243);
+    c.client.show(&early, &c.row(&c.honest, 243));
+    assert_eq!(c.client.job(&early).review_until, original_end);
+    c.wait(60);
+    c.client.settle(&early);
+
+    for secs in [1, 31, 3600, MAX_ANSWER] {
+        let id = open(secs).unwrap().unwrap();
+        c.client.deliver(&id, &c.honest.root(&c.env));
+        c.wait(59);
+        c.client.demand(&id, &0, &243);
+        let deadline = c.env.ledger().timestamp() + secs;
+        assert_eq!(c.client.job(&id).answer_by, deadline);
+        c.wait(secs - 1);
+        c.client.show(&id, &c.row(&c.honest, 243));
+        assert_eq!(c.client.job(&id).review_until, deadline - 1 + secs);
+        c.client.demand(&id, &0, &244);
+        c.wait(secs);
+        assert_eq!(
+            c.client.try_show(&id, &c.row(&c.honest, 244)),
+            Err(Ok(Error::TooLate))
+        );
+        c.client.default(&id);
+    }
 }
 
 #[test]
@@ -459,7 +517,7 @@ fn only_matching_photo_indices_can_prove_a_batch_error() {
     inputs.append(&c.input.root(&c.env));
     let id = c
         .client
-        .open(&c.buyer, &c.provider, &FEE, &BOND, &inputs, &60, &60);
+        .open(&c.buyer, &c.provider, &FEE, &BOND, &inputs, &60, &60, &60);
     let mut outputs = c.honest.root(&c.env);
     assert_eq!(
         c.client.try_deliver(&id, &outputs),
@@ -495,7 +553,7 @@ fn malformed_batch_lengths_are_refused() {
         let inputs = Bytes::from_slice(&c.env, &vec![0; size]);
         assert_eq!(
             c.client
-                .try_open(&c.buyer, &c.provider, &FEE, &BOND, &inputs, &60, &60),
+                .try_open(&c.buyer, &c.provider, &FEE, &BOND, &inputs, &60, &60, &60),
             Err(Ok(Error::BadTerms))
         );
     }
@@ -512,13 +570,23 @@ fn a_stranger_cannot_spend_the_buyers_fee() {
         invoke: &MockAuthInvoke {
             contract: &c.client.address,
             fn_name: "open",
-            args: (&c.buyer, &c.provider, FEE, BOND, root.clone(), 60u64, 60u64).into_val(&c.env),
+            args: (
+                &c.buyer,
+                &c.provider,
+                FEE,
+                BOND,
+                root.clone(),
+                60u64,
+                60u64,
+                60u64,
+            )
+                .into_val(&c.env),
             sub_invokes: &[],
         },
     }]);
     assert!(c
         .client
-        .try_open(&c.buyer, &c.provider, &FEE, &BOND, &root, &60, &60)
+        .try_open(&c.buyer, &c.provider, &FEE, &BOND, &root, &60, &60, &60)
         .is_err());
     assert_eq!(c.balances(), (1000, 1000, 0));
 }
@@ -535,6 +603,7 @@ fn maximum_windows_are_payable_even_after_a_last_second_request() {
         &c.input.root(&c.env),
         &MAX_WINDOW,
         &MAX_WINDOW,
+        &MAX_ANSWER,
     );
     let advance = |seconds: u64| {
         c.env.ledger().with_mut(|l| {
@@ -542,14 +611,16 @@ fn maximum_windows_are_payable_even_after_a_last_second_request() {
             l.sequence_number += seconds.div_ceil(5) as u32;
         })
     };
+    let longest = 2 * MAX_WINDOW + u64::from(MAX_DEMANDS) * 2 * MAX_ANSWER;
+    assert!(longest.div_ceil(5) < u64::from(RENEW_BELOW));
     advance(MAX_WINDOW - 1);
     c.client.deliver(&id, &c.honest.root(&c.env));
     advance(MAX_WINDOW - 1);
     for _ in 0..MAX_DEMANDS {
         c.client.demand(&id, &0, &243);
-        advance(RESPONSE - 1);
+        advance(MAX_ANSWER - 1);
         c.client.show(&id, &c.row(&c.honest, 243));
-        advance(RESPONSE - 1);
+        advance(MAX_ANSWER - 1);
     }
     c.env.as_contract(&c.client.address, || {
         let store = c.env.storage();
@@ -623,9 +694,18 @@ fn shuffled_jobs_always_conserve_escrow() {
         } else {
             (&c.provider, &c.buyer)
         };
-        let id = c
-            .client
-            .open(b, p, &(n + 2), &(n + 7), &c.input.root(&c.env), &90, &100);
+        let answer = 1 + u64::from(next()) % MAX_ANSWER;
+        let id = c.client.open(
+            b,
+            p,
+            &(n + 2),
+            &(n + 7),
+            &c.input.root(&c.env),
+            &90,
+            &100,
+            &answer,
+        );
+        assert_eq!(c.client.job(&id).answer_secs, answer);
         ids.push(id);
         audit(&ids);
     }
@@ -660,7 +740,7 @@ fn shuffled_jobs_always_conserve_escrow() {
             c.wait(4);
         }
     }
-    c.wait(500);
+    c.wait(MAX_ANSWER + 500);
     for id in &ids {
         let job = c.client.job(id);
         match job.state {
