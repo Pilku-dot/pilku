@@ -79,7 +79,7 @@ export class Party {
     return { ...sent, shown: scValToNative(event.body.value.data) };
   }
   default(id) {
-    return this.send("default", { id });
+    return this.send("default_", { id });
   }
   dispute(id, input, output, x, y) {
     const { rows, delivered_row } = evidence(input, output, y);
