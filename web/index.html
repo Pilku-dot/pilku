@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pixel Court</title>
+    <meta name="description" content="Pay for AI photo work. One wrong pixel gets your money back." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+  </head>
+  <body>
+    <header class="top">
+      <strong>Pixel Court</strong>
+      <a id="contract" target="_blank" rel="noreferrer">Contract on Stellar’s test network</a>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>One wrong pixel gets your money back.</h1>
+        <p>
+          A shop pays to have photos enlarged by a specific AI. The provider locks a deposit. If the
+          shop proves one pixel isn’t what that AI would make, a Stellar contract hands it both the
+          payment and the deposit.
+        </p>
+      </section>
+
+      <section class="bench">
+        <figure class="film">
+          <div class="edge"><span id="edge-left">Pixel Court</span><span id="edge-right"></span></div>
+          <div class="photo">
+            <canvas id="photo" width="600" height="399" aria-label="The photo"></canvas>
+            <svg id="marks" viewBox="0 0 600 399" aria-hidden="true"></svg>
+          </div>
+          <figcaption class="edge" id="caption">The shop’s small original, 200 × 133</figcaption>
+        </figure>
+
+        <div class="panel">
+          <dl class="money" aria-label="Who holds the money">
+            <div><dt>Shop</dt><dd id="money-buyer">…</dd></div>
+            <div class="held"><dt>Contract</dt><dd id="money-held">0</dd></div>
+            <div><dt>Provider</dt><dd id="money-provider">…</dd></div>
+          </dl>
+          <div id="step" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="loupe" class="loupe" hidden></section>
+
+      <section id="record" class="record" hidden>
+        <h2>On the record</h2>
+        <ol id="log"></ol>
+      </section>
+    </main>
+
+    <footer>
+      Test money only. Both accounts are created for you when the page opens and disappear when you
+      close it. Both deliveries were made beforehand. The contract checks brightness, not color, for one fixed AI model.
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

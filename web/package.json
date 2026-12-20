@@ -1,0 +1,22 @@
+{
+  "name": "pixel-court-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test ../tools/image.test.mjs",
+    "e2e": "node ../tools/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.2.8",
+    "@noble/hashes": "1.8.0",
+    "@stellar/stellar-sdk": "17.5.0",
+    "buffer": "^6.0.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.59.1",
+    "vite": "7.3.0"
+  }
+}

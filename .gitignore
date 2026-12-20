@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+test_snapshots/
+.env*
+.secrets/
+# Working notes
+AGENTS.md
+docs/TASKS.md
