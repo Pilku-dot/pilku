@@ -35,11 +35,20 @@ try {
   };
 
   await page.goto(url);
-  await heading(/Choose a delivery/);
+  await heading(/What did the provider deliver/);
   assert.equal(await page.locator("h1").innerText(), "Check AI photo work without redoing it");
   await shot("1-start");
-  await press(/Use a basic resize instead of the agreed AI/);
+  await page.evaluate(() => {
+    const step = document.getElementById("step");
+    window.stages = new Set();
+    new MutationObserver(() => {
+      const label = step.querySelector("strong")?.textContent;
+      if (label?.startsWith("Step ")) window.stages.add(label);
+    }).observe(step, { childList: true });
+  });
+  await press(/A basic resize instead of the agreed AI/);
   await heading(/Review the delivery/);
+  assert.deepEqual(await page.evaluate(() => [...window.stages]), [1, 2, 3, 4].map((n) => `Step ${n} of 4`));
   const job = await page.locator("#edge-right").innerText();
   await page.reload();
   await heading(/Review the delivery/);
@@ -51,6 +60,8 @@ try {
   assert.match(await timing.innerText(), new RegExp(`^${checkTime}$`));
   await shot("3-wrong");
   await phone("3-wrong-phone");
+  assert.equal(await page.locator("#wall [data-result]").count(), 5);
+  assert.equal(await page.locator("#wall [aria-pressed=true]").getAttribute("data-result"), "wrong");
   await press(/Show differences/);
   await page.locator("#marks.on-map").waitFor();
   await shot("4-map");
@@ -63,11 +74,12 @@ try {
     /The contract calculated \d+ from the original photo/,
   );
   assert.match(await page.locator("#step").innerText(), /recalculated one pixel/);
+  assert.match(await page.locator("#step").innerText(), /running the AI on all 20 photos/);
   await shot("5-refunded");
   assert.match(await page.locator("#money-buyer").innerText(), /\+(19\.[0-9]|20\.0)/);
 
   await press(/another order/);
-  await press(/Use the agreed AI/);
+  await press(/The agreed AI enlargement/);
   await heading(/Review the delivery/);
   await page.reload();
   await heading(/Review the delivery/);
@@ -88,7 +100,7 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(overflow <= 0, `page is ${overflow}px too wide on a phone`);
   await shot("8-phone");
-  await press(/Provider sends no photos/);
+  await press(/No photos/);
   await heading(/No photos received/);
   const missing = await page.locator("#edge-right").innerText();
   await press(/Request a row/);

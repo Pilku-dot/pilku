@@ -83,8 +83,16 @@ function text(content, className = "") {
   return element("p", { className }, content);
 }
 
-function busy(message) {
-  show(element("p", { className: "busy" }, message));
+function busy(message, step) {
+  // Progress replaces the controls. Keep the live region available to screen readers.
+  $("step").inert = false;
+  const status = text(message, "busy");
+  if (!step) return show(status);
+  show(
+    element("strong", {}, `Step ${step} of 4`),
+    status,
+    text("Stellar transactions can take several seconds to confirm.", "soft"),
+  );
 }
 
 /** Runs one step. If it fails, says why and offers the same step again. */
@@ -271,14 +279,14 @@ function chooseProvider() {
     if (chosen) attempt(() => preview(chosen));
   };
   show(
-    element("h2", {}, "Choose a delivery"),
+    element("h2", {}, "What did the provider deliver?"),
     text(`The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`),
     element(
       "div",
       { className: "choices" },
-      button("Use a basic resize instead of the agreed AI", "wax", () => attempt(() => order("fake"))),
-      button("Use the agreed AI", "main", () => attempt(() => order("honest"))),
-      button("Provider sends no photos", "", () => attempt(() => order("missing"))),
+      button("A basic resize instead of the agreed AI", "", () => attempt(() => order("fake"))),
+      button("The agreed AI enlargement", "", () => attempt(() => order("honest"))),
+      button("No photos", "", () => attempt(() => order("missing"))),
     ),
     element(
       "div",
@@ -319,11 +327,11 @@ async function preview(file) {
 }
 
 async function order(kind) {
-  busy("Opening two test accounts…");
+  busy(buyer ? "Checking account balances…" : "Setting up temporary test accounts…", 1);
   await accounts();
   startBalances = null;
   await showMoney(0);
-  busy("Locking your payment in the contract…");
+  busy("Locking the payment on Stellar…", 2);
   const state = { kind, size: photos.length, startBalances };
   const opened = await buyer.open(
     {
@@ -342,10 +350,12 @@ async function order(kind) {
   await deliver(opened.value, kind);
 }
 
-async function compute(kind) {
+async function compute(kind, step) {
   const outputs = [];
   for (const { input } of photos) {
-    busy(`Enlarging photo ${outputs.length + 1} of ${photos.length}…`);
+    busy(`Processing photo ${outputs.length + 1} of ${photos.length}…`, step);
+    // Basic resizing runs on the main thread. Let the browser paint the counter.
+    if (kind === "fake") await new Promise((resolve) => setTimeout(resolve, 0));
     outputs.push(kind === "fake" ? new Image(resize(input), OUT) : await enlarge(input));
   }
   return outputs;
@@ -353,8 +363,8 @@ async function compute(kind) {
 
 async function deliver(id, kind) {
   await showMoney(FEE);
-  const outputs = await compute(kind);
-  busy("Recording the delivery and deposit on Stellar…");
+  const outputs = await compute(kind, 3);
+  busy("Recording the delivery and deposit on Stellar…", 4);
   const sent = await provider.deliver(id, outputs, saveHash("delivery"));
   recordDelivery(id, kind, sent.hash);
   const job = await buyer.job(id);
@@ -395,7 +405,7 @@ async function missingPhotos(id, job) {
   }
 
   const clock = text("");
-  const claim = button(`Claim ${FEE + BOND} test XLM`, "wax", () =>
+  const claim = button(`Claim ${FEE + BOND} test XLM`, "main", () =>
     attempt(async () => {
       busy("Claiming the payment and deposit…");
       const sent = await buyer.default(id, saveHash("refund"));
@@ -600,8 +610,14 @@ function judge() {
         ? "Pixel differs from the model"
         : `${wrong.length} of ${total} pixels differed from the model`,
     ),
-    text(
-      `${photos.length > 1 ? "Photo " + (worst.index + 1) + " · " : ""}At (${worst.x}, ${worst.y}), the provider returned ${worst.delivered}. The expected brightness was ${worst.expected}.`,
+    element(
+      "p",
+      {},
+      `${photos.length > 1 ? "Photo " + (worst.index + 1) + " · " : ""}At (${worst.x}, ${worst.y}), the provider returned `,
+      element("strong", {}, String(worst.delivered)),
+      ". The expected brightness was ",
+      element("strong", {}, String(worst.expected)),
+      ".",
     ),
     ...timing(),
     element(
@@ -613,6 +629,16 @@ function judge() {
     map,
   );
   showLoupe(worst, text("The red outline marks the pixel the contract will check."));
+}
+
+function reviewSummary() {
+  const count = round.checked.length;
+  const full = references.size;
+  if (full === photos.length) return "The shop compared the full order.";
+  const checked = `The shop checked ${count} ${count === 1 ? "pixel" : "pixels"}`;
+  const extra = full ? ` and compared ${full} full ${full === 1 ? "photo" : "photos"}` : "";
+  const order = photos.length === 1 ? "the whole photo" : `all ${photos.length} photos`;
+  return `${checked}${extra}. Redoing the order would have required running the AI on ${order}.`;
 }
 
 async function dispute(evidence) {
@@ -637,11 +663,7 @@ async function dispute(evidence) {
     text(
       `The contract returned the ${FEE} XLM payment and transferred the provider’s ${BOND} XLM deposit to the shop. Network fees are separate.`,
     ),
-    text(
-      references.size < photos.length
-        ? "The shop checked a few pixels without redoing the order. The contract recalculated one pixel."
-        : "The shop compared the full order. The contract recalculated one pixel.",
-    ),
+    text(`${reviewSummary()} The contract recalculated one pixel.`),
     element("div", { className: "row" }, button("Start another order", "main", chooseProvider)),
   );
 }

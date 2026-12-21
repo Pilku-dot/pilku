@@ -1,6 +1,15 @@
+const strip = document.getElementById("wall");
+
+function revealSelection() {
+  if (strip.scrollWidth <= strip.clientWidth) return;
+  const tile = strip.querySelector("[aria-pressed=true]");
+  if (tile) strip.scrollLeft = tile.offsetLeft - (strip.clientWidth - tile.offsetWidth) / 2;
+}
+
+new ResizeObserver(revealSelection).observe(strip);
+
 // The film strip keeps a record of the checks on each photo.
 export function wall(photos, select) {
-  const strip = document.getElementById("wall");
   const tiles = photos.map(({ input, width, height }, i) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -25,6 +34,7 @@ export function wall(photos, select) {
   return {
     select(index) {
       tiles.forEach((tile, i) => tile.setAttribute("aria-pressed", String(i === index)));
+      revealSelection();
     },
     mark(index, wrong) {
       const tile = tiles[index];

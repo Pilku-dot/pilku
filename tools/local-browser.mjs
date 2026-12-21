@@ -23,7 +23,19 @@ try {
   await page.goto(url);
   const click = (name) => page.getByRole("button", { name }).click({ timeout: 8000 });
   const step = page.locator("#step");
-  await step.getByText(/Choose a delivery/).waitFor();
+  await step.getByText(/What did the provider deliver/).waitFor();
+  assert.deepEqual(await step.locator(".choices button").allTextContents(), [
+    "A basic resize instead of the agreed AI",
+    "The agreed AI enlargement",
+    "No photos",
+  ]);
+  const wall = page.locator("#wall");
+  assert.ok(await wall.evaluate((el) => el.scrollWidth > el.clientWidth && el.scrollLeft > 0));
+  assert.equal(await wall.evaluate((el) => el.firstChild.offsetTop === el.lastChild.offsetTop), true);
+  await click(/^Photo 1$/);
+  assert.equal(await wall.evaluate((el) => el.scrollLeft), 0);
+  await click(/^Photo 20$/);
+  assert.match(await page.locator("#caption").innerText(), /Photo 20 of 20/);
   await click(/Use one photo/);
   assert.equal(await page.locator("#wall").isVisible(), false);
   const sample = await page.locator("#photo").screenshot();
@@ -59,7 +71,7 @@ try {
   );
   const digest = await crypto.subtle.digest("SHA-256", honest.pixels);
   assert.deepEqual(encoded, Array.from(new Uint8Array(digest)));
-  await click(/Use a basic resize instead of the agreed AI/);
+  await click(/A basic resize instead of the agreed AI/);
   await step.getByText(/faucet is busy/).waitFor({ timeout: 5000 });
   offline = true;
   await click("Try again");
