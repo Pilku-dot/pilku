@@ -1,10 +1,8 @@
-// Run from the Pixel Court source folder after npm ci in web.
-// All work stays local. Measure model execution only, excluding transfer,
-// decoding, hashing, initialization, drawing and network calls.
+// Run node tools/measure.mjs after npm ci in web. No network calls.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { input, model } from "./fixtures.mjs";
-import { catalog, OUT } from "../web/src/image.js";
+import { catalog, Image, OUT } from "../web/src/image.js";
 import { pixel } from "../web/src/model.js";
 import { provider } from "../web/src/provider.js";
 
@@ -12,36 +10,54 @@ const read = (name) => readFileSync(new URL("../" + name, import.meta.url));
 const images = catalog(read("fixtures/catalog.bin"), input);
 assert.equal(images.length, 20);
 const run = await provider(read("web/src/provider.wasm"), model);
-const full = [],
-  checks = [];
-// One warm-up round. Rotate through distinct photos at reproducible coordinates.
-for (let round = 0; round <= 5; round++) {
-  const samples = Array.from({ length: 5 }, (_, i) => {
-    const index = (round + 3 * i) % images.length;
-    const w = index === 19 ? 600 : OUT;
-    const h = index === 19 ? 399 : OUT;
-    return [index, (round * 133 + i * 47 + 41) % w, (round * 89 + i * 59 + 127) % h];
-  });
+
+function enlarge() {
   const start = performance.now();
   const photos = images.map((image) => run(image.pixels));
-  const middle = performance.now();
-  const values = samples.map(([index, x, y]) => pixel(model, images[index], x, y));
-  const end = performance.now();
-  samples.forEach(([index, x, y], i) => assert.equal(photos[index][y * OUT + x], values[i]));
-  if (round) {
-    full.push(middle - start);
-    checks.push(end - middle);
-  }
+  return { photos, ms: performance.now() - start };
 }
-function report(label, times) {
+
+function check(photos, round) {
+  // Five distinct positions spread across the order, including later batches.
+  const samples = Array.from({ length: 5 }, (_, i) => {
+    const index = (round * 17 + i * 23) % photos.length;
+    const source = images[index % images.length];
+    const x = (round * 133 + i * 47 + 41) % (source === input ? 600 : OUT);
+    const y = (round * 89 + i * 59 + 127) % (source === input ? 399 : OUT);
+    return { source, pixels: photos[index], x, y };
+  });
+  const start = performance.now();
+  const delivered = samples.map(({ pixels }) => new Image(pixels, OUT));
+  const middle = performance.now();
+  const values = samples.map(({ source, x, y }) => pixel(model, source, x, y));
+  const end = performance.now();
+  samples.forEach(({ x, y }, i) => assert.equal(delivered[i].at(x, y), values[i]));
+  return { fingerprints: middle - start, pixels: end - middle, total: end - start };
+}
+
+function report(photos, redo) {
+  const rounds = Array.from({ length: 5 }, (_, i) => check(photos, i));
+  // Show the two parts of the median total so they refer to the same round.
+  const { fingerprints, pixels, total } = rounds.sort((a, b) => a.total - b.total)[2];
   console.log(
-    label,
-    "ms",
-    times.map((t) => t.toFixed(2)).join(", "),
-    "median",
-    [...times].sort((a, b) => a - b)[2].toFixed(2),
+    [
+      photos.length,
+      redo.toFixed(0),
+      fingerprints.toFixed(2),
+      pixels.toFixed(2),
+      total.toFixed(2),
+      Math.round(redo / total) + "×",
+    ].join(" | "),
   );
 }
+
+check(enlarge().photos, 0); // Discard one warm-up.
+const batches = Array.from({ length: 5 }, enlarge);
+const times = batches.map(({ ms }) => ms).sort((a, b) => a - b);
 console.log(process.version, process.platform, process.arch);
-report("20 full enlargements", full);
-report("5 single-pixel calculations", checks);
+console.log("Photos | Redo ms | Fingerprints ms | Pixels ms | Check ms | Redo/check");
+report(batches[0].photos, times[2]);
+report(
+  batches.flatMap(({ photos }) => photos),
+  times.reduce((a, b) => a + b, 0),
+);
