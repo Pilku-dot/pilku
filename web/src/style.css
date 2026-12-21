@@ -107,3 +107,42 @@ footer { color: var(--soft); font-size: 15px; padding-block: 28px 48px; }
     scrollbar-width: thin;
   }
 }
+
+/* The photo tool */
+.top nav { display: flex; gap: 20px; }
+.top strong { color: var(--ink); }
+[hidden] { display: none !important; }
+.drop { display: grid; place-content: center; justify-items: center; gap: 12px; min-height: 380px; color: #fff; border: 2px dashed #59656a; border-radius: 3px; }
+.drop.over { border-color: var(--edge); background: #1c2123; }
+.drop p { font-size: 1.35rem; font-weight: 640; }
+.drop button.main { background: #fff; color: var(--ink); border-color: #fff; }
+.drop button.link { color: #fff; }
+#frame { padding-bottom: 14px; }
+#name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#size { flex: none; }
+.compare { position: relative; overflow: hidden; margin-inline: auto; }
+.compare > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.compare .seam { width: 2px; right: auto; left: calc(var(--split) - 1px); background: #fff; pointer-events: none; }
+.compare circle { fill: none; }
+.compare .right { stroke: #fff; }
+.compare .wrong { stroke: #ff4a2e; }
+.slide { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding-top: 12px; color: var(--edge); font-size: 14px; }
+.slide input { width: 100%; min-height: 32px; accent-color: var(--edge); }
+.stages { list-style: none; display: grid; gap: 8px; }
+.stages li { display: flex; gap: 12px; align-items: center; color: var(--soft); }
+.stages li::before { content: ""; width: 14px; height: 14px; flex: none; border: 2px solid var(--line); }
+.stages .now { color: var(--ink); font-weight: 640; }
+.stages .now::before { background: var(--ink); border-color: var(--ink); animation: blink 1s steps(2) infinite; }
+.stages .done { color: var(--ink); }
+.stages .done::before { background: #175542; border-color: #175542; }
+.notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 18px 40px; margin-top: 44px; padding-top: 24px; border-top: 2px solid var(--ink); }
+.notes p { max-width: 66ch; }
+@media (max-width: 860px) {
+  .notes { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .notes p + h2 { margin-top: 16px; }
+  .drop { min-height: 260px; }
+}
+@media (hover: none) { .hint { display: none; } }
+/* On phones the next action comes right after the photo. */
+@media (max-width: 860px) { #frame + .panel #step { order: -1; } }

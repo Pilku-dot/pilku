@@ -1,9 +1,10 @@
 import { IN, OUT } from "./image.js";
+import { MODEL_BYTES } from "./model.js";
 
 export async function provider(wasm, model) {
   const { instance } = await WebAssembly.instantiate(wasm);
   const { memory, MODEL, INPUT, OUTPUT, run } = instance.exports;
-  if (model.length !== 119652) throw new Error("The model did not load.");
+  if (model.length !== MODEL_BYTES) throw new Error("The model did not load.");
   const view = (ptr, size) => new Uint8Array(memory.buffer, ptr.value, size);
   view(MODEL, model.length).set(model);
   return (pixels) => {

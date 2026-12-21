@@ -1,6 +1,6 @@
 # Catalog photos
 
-The coffee photo by Rachel Michetti comes from [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coffee) under CC0. The remaining photos are [The Metropolitan Museum of Art Open Access](https://www.metmuseum.org/policies/image-resources) images under CC0. The sample contains only the brightness values used for inference.
+The coffee photo by Rachel Michetti comes from [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.coffee) under CC0. The remaining photos are [The Metropolitan Museum of Art Open Access](https://www.metmuseum.org/policies/image-resources) images under CC0. The sample contains only the brightness values used for inference. `coffee.png` is the same coffee photo in color, reduced to 240 × 160.
 
 - [Bread Plate](https://www.metmuseum.org/art/collection/search/1000)
 - [Celery Vase](https://www.metmuseum.org/art/collection/search/1500)

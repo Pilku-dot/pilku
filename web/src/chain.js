@@ -65,7 +65,7 @@ export class Party {
   }
 
   /** Sends one contract call and returns its value and transaction hash. */
-  async send(method, args, beforeSend, retries = 2) {
+  async send(method, args, beforeSend, retries = 6) {
     const call = await this.client[method](args);
     const simulated = call.result;
     if (simulated?.isErr?.()) throw new Error(simulated.unwrapErr().message);

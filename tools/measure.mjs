@@ -18,8 +18,8 @@ function enlarge() {
 }
 
 function check(photos, round) {
-  // Five distinct positions spread across the order, including later batches.
-  const samples = Array.from({ length: 5 }, (_, i) => {
+  // Ten distinct positions spread across the order, including later batches.
+  const samples = Array.from({ length: 10 }, (_, i) => {
     const index = (round * 17 + i * 23) % photos.length;
     const source = images[index % images.length];
     const x = (round * 133 + i * 47 + 41) % (source === input ? 600 : OUT);

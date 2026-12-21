@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test ../tools/image.test.mjs",
+    "test": "node --test ../tools/image.test.mjs ../tools/photo.test.mjs",
     "e2e": "node ../tools/e2e.mjs"
   },
   "dependencies": {

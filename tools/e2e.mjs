@@ -45,7 +45,7 @@ log("20 outputs committed", await provider.deliver(batch.value, outputs));
 const loss = await buyer.dispute(batch.value, input, outputs[19], 353, 243, 19);
 log("one changed pixel in photo 20 refunded the batch", loss);
 assert.equal((await buyer.job(batch.value)).state, "Refunded");
-assert.deepEqual({ ...loss.value }, { expected: 255, delivered: 166 });
+assert.deepEqual({ ...loss.value }, { expected: 209, delivered: 166 });
 
 // 1. A provider that swaps the model loses the fee and the bond.
 let sent = await buyer.open(terms);
@@ -62,8 +62,8 @@ assert.equal((await buyer.job(resized)).answer_by, 0n);
 const before = [await buyer.balance(), await provider.balance()];
 await assert.rejects(buyer.settle(resized), /too early/);
 sent = await buyer.dispute(resized, input, { record: () => answer.shown.row }, 353, 243);
-assert.deepEqual({ ...sent.value }, { expected: 255, delivered: 166 });
-log("pixel (353, 243): model says 255, provider delivered 166", sent);
+assert.deepEqual({ ...sent.value }, { expected: 209, delivered: 166 });
+log("pixel (353, 243): model says 209, provider delivered 166", sent);
 assert.equal((await buyer.job(resized)).state, "Refunded");
 const gained = (await buyer.balance()) - before[0];
 assert.ok(gained > 29 && gained < 30, `buyer gained ${gained}`);

@@ -4,39 +4,52 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pilku</title>
-    <meta name="description" content="Review product photo enlargements and settle payment disputes on Stellar’s test network." />
+    <meta name="description" content="Enlarge a photo with an AI and check the work before the provider gets paid." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
   </head>
   <body>
     <header class="top">
       <strong>Pilku</strong>
-      <a id="contract" target="_blank" rel="noreferrer">View testnet contract</a>
+      <nav>
+        <a href="./example.html">Worked example</a>
+        <a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a>
+      </nav>
     </header>
 
     <main>
       <section class="intro">
-        <h1>Check AI photo work without redoing it</h1>
+        <h1>Enlarge your photo 3×</h1>
         <p>
-          A shop ordered 3× enlargements of its product photos. You can check the results against
-          the agreed AI model before the provider gets paid. If the Stellar contract confirms a
-          mismatch, the shop gets a refund and the provider’s deposit.
+          You pay a provider to do it with an AI. A Stellar contract holds your payment while you check
+          that they really used that AI. If they didn’t, you get your money back.
         </p>
       </section>
 
       <section class="bench">
-        <figure class="film">
-          <div class="edge"><span id="edge-left">Pilku</span><span id="edge-right"></span></div>
-          <div class="photo">
-            <canvas id="photo" width="600" height="399" aria-label="The photo"></canvas>
-            <svg id="marks" viewBox="0 0 600 399" aria-hidden="true"></svg>
+        <figure class="film" id="frame">
+          <div class="edge"><span id="name">Your photo</span><span id="size"></span></div>
+          <div class="drop" id="drop">
+            <p class="hint">Drop a photo here</p>
+            <button type="button" class="main" id="choose">Choose a photo</button>
+            <button type="button" class="link" id="sample">Use a sample photo</button>
+            <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
-          <div id="wall" aria-label="Order photos" hidden></div>
-          <figcaption class="edge" id="caption">Original · 200 × 133</figcaption>
+          <div class="compare" id="compare" hidden>
+            <canvas id="after" aria-label="The delivered photo"></canvas>
+            <canvas id="before" aria-label="Your original photo"></canvas>
+            <svg id="marks" aria-hidden="true"></svg>
+            <div class="seam" aria-hidden="true"></div>
+          </div>
+          <label class="slide" id="slide" hidden>
+            <span>Original</span>
+            <input type="range" id="split" min="0" max="100" value="50" aria-label="Compare the original with the delivery" />
+            <span>Delivered</span>
+          </label>
         </figure>
 
         <div class="panel">
           <dl class="money" aria-label="Balances in test XLM">
-            <div><dt>Shop</dt><dd id="money-buyer">—</dd></div>
+            <div><dt>You</dt><dd id="money-buyer">—</dd></div>
             <div class="held"><dt>Contract</dt><dd id="money-held">0</dd></div>
             <div><dt>Provider</dt><dd id="money-provider">—</dd></div>
           </dl>
@@ -46,15 +59,28 @@
       </section>
 
       <section id="record" class="record" hidden>
-        <h2>Transaction history</h2>
+        <h2>Your transactions</h2>
         <ol id="log"></ol>
+      </section>
+
+      <section class="notes">
+        <h2>How the check works</h2>
+        <p>
+          Your browser runs the agreed AI on a few single pixels instead of the whole photo. If one is
+          wrong, the <a id="contract" target="_blank" rel="noreferrer">contract</a> calculates the same
+          pixel from your original and decides. The <a href="./example.html">worked example</a> shows this
+          on an order of 20 photos.
+        </p>
+        <h2>What to know</h2>
+        <p>
+          The provider here is a test provider that runs in your browser and cheats about half the time on
+          purpose. Payments use test money. Pilku checks brightness, which is what the AI produces. Color is
+          enlarged the ordinary way. Photos over <span id="max"></span> pixels are reduced first.
+        </p>
       </section>
     </main>
 
-    <footer>
-      Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. This demo uses temporary accounts and test XLM. The contract checks pixel brightness.
-      When you dispute a result, the image rows it uses become public on Stellar’s test network.
-    </footer>
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot.</footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

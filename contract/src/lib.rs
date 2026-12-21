@@ -114,7 +114,7 @@ enum Key {
     Token,
     Count,
     Job(u32),
-    Model(u32),
+    Model,
 }
 
 #[contractevent]
@@ -189,11 +189,7 @@ impl PixelCourt {
         {
             return Err(Error::WrongModel);
         }
-        // Two halves, because one storage entry can hold at most 64 KiB.
-        let half = MODEL_BYTES as u32 / 2;
-        let store = env.storage().persistent();
-        store.set(&Key::Model(0), &model.slice(..half));
-        store.set(&Key::Model(1), &model.slice(half..));
+        env.storage().persistent().set(&Key::Model, &model);
         renew(&env, INSTALL_FOR, INSTALL_FOR);
         Ok(())
     }
@@ -225,7 +221,7 @@ impl PixelCourt {
         {
             return Err(Error::BadTerms);
         }
-        if !env.storage().persistent().has(&Key::Model(0)) {
+        if !env.storage().persistent().has(&Key::Model) {
             return Err(Error::WrongModel);
         }
         let instance = env.storage().instance();
@@ -369,7 +365,7 @@ impl PixelCourt {
     /// Recomputes one output pixel. Anyone may call this, but the money only ever
     /// goes to the buyer, so there is nothing to gain by copying someone's dispute.
     ///
-    /// `rows` holds the input rows that decide the pixel (up to 11), top to bottom.
+    /// `rows` holds the input rows that decide the pixel (up to 15), top to bottom.
     /// `delivered_row` is the output row that contains it. Each row carries its proof.
     pub fn dispute(
         env: Env,
@@ -399,7 +395,7 @@ impl PixelCourt {
         )?;
         let delivered = u32::from(row.get_unchecked(x));
         let patch = open_patch(&env, &root(&job.input, photo)?, x, y, &rows)?;
-        let expected = model::pixel(&load_model(&env), x as usize, y as usize, &patch);
+        let expected = model::pixel(&load_model(&env), &patch, (y % 3 * 3 + x % 3) as usize);
         if expected == delivered {
             return Err(Error::PixelIsCorrect);
         }
@@ -522,11 +518,9 @@ fn save(env: &Env, id: u32, job: &Job) {
 /// The contract and its model must outlive every open job.
 fn renew(env: &Env, below: u32, to: u32) {
     env.storage().instance().extend_ttl(below, to);
-    for part in 0..2 {
-        env.storage()
-            .persistent()
-            .extend_ttl(&Key::Model(part), below, to);
-    }
+    env.storage()
+        .persistent()
+        .extend_ttl(&Key::Model, below, to);
 }
 
 fn expect(job: &Job, state: State) -> Result<(), Error> {
@@ -539,15 +533,13 @@ fn expect(job: &Job, state: State) -> Result<(), Error> {
 
 fn load_model(env: &Env) -> [u8; MODEL_BYTES] {
     let mut bytes = [0u8; MODEL_BYTES];
-    let store = env.storage().persistent();
-    for (part, half) in bytes.chunks_exact_mut(MODEL_BYTES / 2).enumerate() {
-        let stored: Bytes = store.get(&Key::Model(part as u32)).unwrap();
-        stored.copy_into_slice(half);
-    }
+    let stored: Bytes = env.storage().persistent().get(&Key::Model).unwrap();
+    stored.copy_into_slice(&mut bytes);
     bytes
 }
 
-/// Checks every input row the pixel depends on and cuts out its 11 x 11 patch.
+/// Checks every input row the pixel depends on and cuts out its 15 x 15 patch.
+/// Positions outside the image repeat the nearest pixel on its edge.
 fn open_patch(
     env: &Env,
     root: &BytesN<32>,
@@ -557,7 +549,6 @@ fn open_patch(
 ) -> Result<[u8; PATCH * PATCH], Error> {
     let (reach, size) = (REACH as u32, IN as u32);
     let (cx, cy) = (x / 3, y / 3);
-    let (left, right) = (cx.saturating_sub(reach), (cx + reach + 1).min(size));
     let (top, bottom) = (cy.saturating_sub(reach), (cy + reach + 1).min(size));
     if rows.len() != (bottom - top) * IN_RECORD {
         return Err(Error::BadProof);
@@ -573,9 +564,15 @@ fn open_patch(
             IN_RECORD,
             IN_LEVELS,
         )?;
-        for column in left..right {
-            let cell = (index + reach - cy) * PATCH as u32 + column + reach - cx;
-            patch[cell as usize] = row.get_unchecked(column);
+        let mut line = [0u8; PATCH];
+        for (u, value) in line.iter_mut().enumerate() {
+            let column = (cx + u as u32).saturating_sub(reach).min(size - 1);
+            *value = row.get_unchecked(column);
+        }
+        for (v, cells) in patch.chunks_exact_mut(PATCH).enumerate() {
+            if (cy + v as u32).saturating_sub(reach).min(size - 1) == index {
+                cells.copy_from_slice(&line);
+            }
         }
     }
     Ok(patch)

@@ -4,7 +4,7 @@ import { sha256 } from "@noble/hashes/sha2";
 
 export const IN = 224;
 export const OUT = 672;
-export const REACH = 5;
+export const REACH = 7;
 
 export function concat(...parts) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));

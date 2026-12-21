@@ -1,218 +1,97 @@
+// The photo tool. The buyer is the visitor. The provider is a test provider in the same page.
 import "@fontsource-variable/archivo/wdth.css";
 import "./style.css";
 import modelUrl from "../../fixtures/model.bin?url";
-import inputUrl from "../../fixtures/input.bin?url";
-import catalogUrl from "../../fixtures/catalog.bin?url";
-import { wall } from "./wall.js";
-import { resize } from "./provider.js";
-import { XLM, CONTRACT, contractUrl, createAccount, ledgerTime, opening, txUrl } from "./chain.js";
-import { IN, Image, OUT, catalog, personalPhoto, clearest, roots } from "./image.js";
+import sampleUrl from "../../fixtures/coffee.png?url";
+import { XLM, contractUrl, createAccount, txUrl } from "./chain.js";
+import { runModel } from "./enlarge.js";
+import { Image, OUT, roots } from "./image.js";
 import { pixel } from "./model.js";
+import { MAX_SIDE, join, locate, split, tint } from "./photo.js";
+import { resize } from "./provider.js";
+import { bytes, button, closeUp, element, text } from "./ui.js";
 
-// The photo fills the top-left part of the square the model works on.
-let WIDTH, HEIGHT;
 const FEE = 10;
 const BOND = 20;
-const CHECKS = 5;
-// A real job would allow hours. The honest demo is short so you can see the payout.
-const REVIEW_SECS = { honest: 45, fake: 900, missing: 900 };
-const MISSING_ROW = 243;
+const CHECKS = 25;
+// Long enough to look and check. A real order would allow hours.
+const REVIEW_SECS = 120;
+// Stellar's clock moves once per ledger, so wait a little longer before paying.
+const LEDGER = 6;
 
 const $ = (id) => document.getElementById(id);
-const photo = $("photo").getContext("2d");
+
+let agreedModel; // The model's bytes once loaded. A failed download can be tried again.
+const loadModel = async () => (agreedModel ??= await bytes(modelUrl));
+loadModel().catch(() => {});
+
+let accounts, startBalances;
+let photo = null; // { name, tiles, columns, width, height, source }
+let order = null; // { id, cheats, outputs, brightness, until, checked, closed }
+let working = false;
+
 $("contract").href = contractUrl;
+$("max").textContent = MAX_SIDE.toLocaleString("en");
 
-let model, input, samples, buyer, provider, startBalances;
-let photos, strip, selected, worker;
-let locked = false;
-const session = "pilku-" + CONTRACT;
-function remember(state) {
-  if (state) sessionStorage.setItem(session, JSON.stringify(state));
-  else sessionStorage.removeItem(session);
-}
-// Save the signed hash before submission so a reload can recover the receipt.
-const saveHash = (key) => (hash) => remember({ ...JSON.parse(sessionStorage.getItem(session)), [key]: hash });
+// ---------- Page ----------
 
-async function accounts() {
-  if (!buyer)
-    [buyer, provider] = await Promise.all(["shop", "provider"].map((role) => createAccount(session + role)));
-}
-const references = new Map();
-
-async function enlarge(original) {
-  if (references.has(original)) return references.get(original).image;
-  worker ??= new Worker(new URL("./enlarge.worker.js", import.meta.url), { type: "module" });
-  const { pixels, ms } = await new Promise((resolve, reject) => {
-    worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data));
-    worker.onerror = () => {
-      worker.terminate();
-      worker = null;
-      reject(new Error("Your browser couldn’t start the enlargement. Reload the page to try again."));
-    };
-    worker.postMessage({ model, pixels: original.pixels });
-  });
-  const image = new Image(pixels, OUT);
-  references.set(original, { image, ms });
-  return image;
-}
-let round = null; // The job being judged: { id, kind, image, until, checked }
-
-// ---------- Small helpers ----------
-
-async function bytes(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("Couldn’t load the photo. Reload the page.");
-  return new Uint8Array(await response.arrayBuffer());
-}
-
-function element(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
-function button(label, className, onclick) {
-  return element("button", { type: "button", className, onclick }, label);
-}
-
-function show(...nodes) {
-  $("step").replaceChildren(...nodes);
-}
-
-function text(content, className = "") {
-  return element("p", { className }, content);
-}
-
-function busy(message, step) {
-  // Progress replaces the controls. Keep the live region available to screen readers.
-  $("step").inert = false;
-  const status = text(message, "busy");
-  if (!step) return show(status);
-  show(
-    element("strong", {}, `Step ${step} of 4`),
-    status,
-    text("Stellar transactions can take several seconds to confirm.", "soft"),
-  );
-}
+const show = (...nodes) => $("step").replaceChildren(...nodes);
+const row = (...buttons) => element("div", { className: "row" }, ...buttons);
+const now = () => Math.floor(Date.now() / 1000);
 
 /** Runs one step. If it fails, says why and offers the same step again. */
 async function attempt(step) {
-  if (locked) return;
-  locked = true;
-  $("step").inert = true;
+  if (working) return;
+  working = true;
   try {
     await step();
   } catch (error) {
     console.warn(error);
+    // Once a payment is locked, finish that order before starting another.
+    const other = order ? [] : [button("Another photo", "", start)];
+    const offline = error.message?.includes("fetch");
     show(
-      element("h2", {}, "Unable to complete this step"),
-      text(
-        error.message?.includes("fetch")
-          ? "Can’t reach the test network. Check your connection and try again."
-          : error.message?.slice(0, 220) || "The test network didn’t answer.",
-      ),
-      element(
-        "div",
-        { className: "row" },
-        button("Try again", "main", () => attempt(sessionStorage.getItem(session) ? resume : step)),
-        ...(!sessionStorage.getItem(session) && samples
-          ? [button("Back to sample photos", "link", chooseProvider)]
-          : []),
-      ),
+      element("h2", {}, "That didn’t work"),
+      text(offline ? "Can’t reach the test network. Check your connection." : error.message.slice(0, 220)),
+      row(button("Try again", "main", () => attempt(step)), ...other),
     );
   } finally {
-    locked = false;
-    $("step").inert = false;
+    working = false;
   }
 }
 
-// ---------- Drawing ----------
-
-function drawPhoto(image, scale = 1) {
-  const data = photo.createImageData(WIDTH, HEIGHT);
-  for (let y = 0, i = 0; y < HEIGHT; y++)
-    for (let x = 0; x < WIDTH; x++, i += 4) {
-      data.data.fill(image.at(Math.floor(x / scale), Math.floor(y / scale)), i, i + 3);
-      data.data[i + 3] = 255;
-    }
-  photo.putImageData(data, 0, 0);
-}
-
-function drawMistakes() {
-  const expected = references.get(input).image;
-  const data = photo.createImageData(WIDTH, HEIGHT);
-  let wrong = 0;
-  for (let y = 0, i = 0; y < HEIGHT; y++)
-    for (let x = 0; x < WIDTH; x++, i += 4) {
-      const difference = Math.abs(round.image.at(x, y) - expected.at(x, y));
-      if (difference) wrong++;
-      const heat = difference ? 70 + Math.min(185, difference * 9) : 0;
-      data.data.set([heat, heat * 0.27, heat * 0.16, 255], i);
-    }
-  photo.putImageData(data, 0, 0);
-  $("marks").classList.add("on-map");
-  return wrong / (WIDTH * HEIGHT);
-}
-
-function mark(x, y, wrong) {
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  // Wrong pixels get a loose hand-drawn loop, like wax pencil on a contact sheet.
-  path.setAttribute(
-    "d",
-    wrong
-      ? `M${x - 13} ${y + 3} C${x - 15} ${y - 13} ${x + 13} ${y - 17} ${x + 14} ${y - 1} C${x + 15} ${y + 14} ${x - 12} ${y + 16} ${x - 14} ${y - 4}`
-      : `M${x - 5} ${y} L${x + 5} ${y} M${x} ${y - 5} L${x} ${y + 5}`,
-  );
-  path.setAttribute("class", `mark ${wrong ? "bad" : "ok"}`);
-  $("marks").append(path);
-}
-
-function closeUp(x, y, value) {
-  const canvas = element("canvas", { width: 231, height: 231 });
-  const context = canvas.getContext("2d");
-  for (let v = 0; v < 11; v++)
-    for (let u = 0; u < 11; u++) {
-      const [px, py] = [x + u - 5, y + v - 5];
-      const level = px >= 0 && py >= 0 && px < OUT && py < OUT ? value(px, py) : 0;
-      context.fillStyle = `rgb(${level} ${level} ${level})`;
-      context.fillRect(u * 21, v * 21, 21, 21);
-    }
-  context.strokeStyle = "#ff4a2e";
-  context.lineWidth = 3;
-  context.strokeRect(5 * 21 - 1, 5 * 21 - 1, 23, 23);
-  return canvas;
-}
-
-function showLoupe(check, ...words) {
-  const { x, y, expected, delivered } = check;
-  const side = (title, value, level) =>
+/** Lists the stages of an order, so a slow one is never a mystery. */
+function progress(current, detail = "") {
+  const stages = ["Locking your payment", "The provider is enlarging your photo", "The provider locks a deposit and delivers"];
+  show(
+    element("h2", {}, "Order in progress"),
     element(
-      "figure",
-      {},
-      closeUp(x, y, value),
-      element("figcaption", {}, element("b", {}, String(level)), title),
-    );
-  $("loupe").replaceChildren(
-    side("delivered", (px, py) => round.image.at(px, py), delivered),
-    side("expected", (px, py) => pixel(model, input, px, py), expected),
-    element("div", { className: "words" }, ...words),
+      "ol",
+      { className: "stages" },
+      ...stages.map((label, i) =>
+        element("li", { className: i < current ? "done" : i === current ? "now" : "" }, label + (i === current ? detail : "")),
+      ),
+    ),
+    text("Stellar takes a few seconds to confirm each payment.", "soft"),
   );
-  $("loupe").hidden = false;
 }
 
-// ---------- Money and record ----------
+function openAccounts() {
+  accounts ??= Promise.all([createAccount(), createAccount()]).catch((error) => {
+    accounts = null;
+    throw error;
+  });
+  return accounts;
+}
 
 async function showMoney(held) {
-  const [shop, seller] = await Promise.all([buyer.balance(), provider.balance()]);
-  startBalances ??= [shop, seller];
-  const write = (id, now, start) => {
-    const change = now - start;
-    const sign = change > 0.5 ? "+" : "";
-    const note = Math.abs(change) < 0.5 ? "" : `${sign}${change.toFixed(1)} XLM`.replace("-", "−");
-    $(id).replaceChildren(Math.round(now).toLocaleString("en"), element("small", {}, note));
-  };
-  write("money-buyer", shop, startBalances[0]);
-  write("money-provider", seller, startBalances[1]);
+  const balances = await Promise.all((await openAccounts()).map((party) => party.balance()));
+  startBalances ??= balances;
+  ["money-buyer", "money-provider"].forEach((id, i) => {
+    const change = balances[i] - startBalances[i];
+    const note = Math.abs(change) < 0.5 ? "" : `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)} XLM`;
+    $(id).replaceChildren(Math.round(balances[i]).toLocaleString("en"), element("small", {}, note));
+  });
   $("money-held").replaceChildren(String(held), element("small", {}, held ? "XLM locked" : ""));
 }
 
@@ -222,509 +101,296 @@ function record(message, hash) {
   $("log").append(element("li", {}, message, link));
 }
 
-// ---------- The story ----------
+// ---------- Photo ----------
 
-function select(index) {
-  selected = index;
-  strip.select(index);
-  ({ input, width: WIDTH, height: HEIGHT } = photos[index]);
-  $("photo").width = WIDTH;
-  $("photo").height = HEIGHT;
-  $("marks").setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
-  $("marks").classList.remove("on-map");
-  $("marks").replaceChildren();
-  const label = photos.length > 1 ? `Photo ${index + 1} of ${photos.length} · ` : "";
-  if (round?.outputs) {
-    round.image = round.outputs[index];
-    drawPhoto(round.image);
-    for (const c of round.checked) if (c.index === index) mark(c.x, c.y, c.expected !== c.delivered);
-    $("caption").textContent =
-      label +
-      `Delivered, ${WIDTH} × ${HEIGHT}` +
-      ($("photo").parentElement.classList.contains("live") ? " · Tap a pixel to check it" : "");
-  } else {
-    drawPhoto(input, 3);
-    $("caption").textContent = label + `Original, ${WIDTH / 3} × ${HEIGHT / 3}`;
-  }
-}
-
-function setPhotos(list) {
-  photos = list;
-  strip = wall(photos, (i) => {
-    if (locked) return;
-    select(i);
-  });
-  select(list.length - 1);
-}
-
-function chooseProvider() {
-  round = null;
-  $("log").replaceChildren();
-  $("record").hidden = true;
-  $("marks").replaceChildren();
-  $("marks").classList.remove("on-map");
-  $("loupe").hidden = true;
-  $("photo").parentElement.classList.remove("live");
-  $("edge-right").textContent = "";
-  references.clear();
-  setPhotos(samples);
-  const size = button("Use one photo", "link", () => {
-    const batch = photos.length === 1;
-    setPhotos(batch ? samples : samples.slice(-1));
-    size.textContent = batch ? "Use one photo" : "Use all 20 photos";
-  });
-  const file = element("input", { type: "file", accept: "image/jpeg,image/png,image/webp", hidden: true });
-  file.onchange = () => {
-    const [chosen] = file.files;
-    if (chosen) attempt(() => preview(chosen));
-  };
+function start() {
+  photo = order = null;
+  $("drop").hidden = false;
+  $("compare").hidden = $("slide").hidden = $("loupe").hidden = true;
+  $("name").textContent = "Your photo";
+  $("size").textContent = "";
+  $("file").value = "";
   show(
-    element("h2", {}, "What did the provider deliver?"),
+    element("h2", {}, "Start with a photo"),
+    text("Small photos benefit most: old pictures, thumbnails, product images."),
     text(
-      `Choose a scenario to try. The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`,
+      "Your photo stays on this device. If you dispute a result, a thin gray strip of it becomes public on Stellar as evidence.",
+      "soft",
     ),
-    element(
-      "div",
-      { className: "choices" },
-      button("A basic resize instead of the agreed AI", "", () => attempt(() => order("fake"))),
-      button("The agreed AI enlargement", "", () => attempt(() => order("honest"))),
-      button("No photos", "", () => attempt(() => order("missing"))),
-    ),
-    element(
-      "div",
-      { className: "row" },
-      size,
-      file,
-      button("Preview your own photo", "link", () => file.click()),
-    ),
-    text("Personal photos stay on this device. Payments use sample photos only.", "soft"),
   );
 }
 
-async function preview(file) {
-  busy("Enlarging your photo on this device…");
-  const personal = await personalPhoto(file);
-  setPhotos([personal]);
-  const enlarged = await enlarge(input);
-  const basic = new Image(resize(input), OUT);
-  const best = clearest(basic, enlarged, WIDTH, HEIGHT);
-  function compare(useAI) {
-    drawPhoto(useAI ? enlarged : basic);
-    $("marks").replaceChildren();
-    if (best) mark(...best, true);
-    $("caption").textContent = (useAI ? "AI enlargement" : "Basic resize") + ` · ${WIDTH} × ${HEIGHT}`;
-    show(
-      element("h2", {}, "Private preview"),
-      text("This comparison runs on your device without a payment."),
-      text(
-        best
-          ? `At (${best.join(", ")}), the model produced a brightness of ${enlarged.at(...best)} and the basic resize produced ${basic.at(...best)}. This is the largest difference in the photo.`
-          : "Both versions match.",
-      ),
-      button(useAI ? "Compare basic resize" : "See AI enlargement", "main", () => compare(!useAI)),
-      button("Back to sample photos", "link", chooseProvider),
-    );
+async function load(blob, name) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch {
+    throw new Error("That file isn’t a photo this browser can open. Try a JPG, PNG or WebP.");
   }
-  compare(true);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const source = $("before");
+  source.width = width;
+  source.height = height;
+  const context = source.getContext("2d", { willReadFrequently: true });
+  context.fillStyle = "#fff"; // Behind transparent images.
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  photo = { name, source, ...split(context.getImageData(0, 0, width, height).data, width, height) };
+  openAccounts().catch(() => {}); // Saves time later. The order step reports any problem.
+  ready();
 }
 
-async function order(kind) {
-  busy(buyer ? "Checking account balances…" : "Setting up temporary test accounts…", 1);
-  await accounts();
-  startBalances = null;
-  await showMoney(0);
-  busy("Locking the payment on Stellar…", 2);
-  const state = { kind, size: photos.length, startBalances };
-  const opened = await buyer.open(
-    {
-      provider: provider.address,
-      fee: BigInt(FEE) * XLM,
-      bond: BigInt(BOND) * XLM,
-      input: photos.map((p) => p.input),
-      deliverSecs: 900,
-      reviewSecs: REVIEW_SECS[kind],
-      answerSecs: 30,
-    },
-    (hash) => remember({ ...state, hash }),
+function ready() {
+  order = null;
+  const { width, height } = photo;
+  $("compare").hidden = false;
+  $("drop").hidden = $("slide").hidden = $("loupe").hidden = true;
+  $("marks").replaceChildren();
+  $("compare").style.setProperty("--split", "100%");
+  $("compare").style.aspectRatio = `${width} / ${height}`;
+  $("compare").style.width = `min(100%, ${(72 * width) / height}vh)`; // Tall photos stay on screen.
+  $("name").textContent = photo.name;
+  $("size").textContent = `${width / 3} × ${height / 3}`;
+  show(
+    element("h2", {}, `Enlarge to ${width.toLocaleString("en")} × ${height.toLocaleString("en")}`),
+    text(`Price: ${FEE} test XLM. The provider must lock ${BOND} XLM of their own, which you receive if they cheat.`),
+    row(button(`Order for ${FEE} XLM`, "main", () => attempt(place)), button("Another photo", "", start)),
   );
-  remember({ ...state, id: opened.value, hash: opened.hash });
-  record(`Order ${opened.value} · Shop paid ${FEE} XLM into the contract`, opened.hash);
-  await deliver(opened.value, kind);
 }
 
-async function compute(kind, step) {
+// ---------- Order ----------
+
+/** The test provider. It runs the agreed AI, or cheats with a plain resize. */
+async function provide(cheats, onTile) {
   const outputs = [];
-  for (const { input } of photos) {
-    busy(`Processing photo ${outputs.length + 1} of ${photos.length}…`, step);
-    // Basic resizing runs on the main thread. Let the browser paint the counter.
-    if (kind === "fake") await new Promise((resolve) => setTimeout(resolve, 0));
-    outputs.push(kind === "fake" ? new Image(resize(input), OUT) : await enlarge(input));
+  for (const tile of photo.tiles) {
+    onTile(outputs.length + 1);
+    if (cheats) {
+      // Resizing runs on the page itself. Let the browser draw between tiles.
+      await new Promise((resolve) => setTimeout(resolve));
+      outputs.push(new Image(resize(tile), OUT));
+    } else outputs.push((await runModel(agreedModel, tile)).image);
   }
   return outputs;
 }
 
-async function deliver(id, kind) {
-  await showMoney(FEE);
-  const outputs = await compute(kind, 3);
-  busy("Recording the delivery and deposit on Stellar…", 4);
-  const sent = await provider.deliver(id, outputs, saveHash("delivery"));
-  recordDelivery(id, kind, sent.hash);
-  const job = await buyer.job(id);
-  if (kind === "missing") {
-    references.clear();
-    return missingPhotos(id, job);
-  }
-  await inspect(job, id, kind, outputs);
-}
-
-function recordDelivery(id, kind, hash) {
-  const action = kind === "missing" ? "recorded the results but sent no photos" : "submitted the work";
-  record(`Order ${id} · Provider deposited ${BOND} XLM and ${action}`, hash);
-}
-
-function requestLabel(id, index) {
-  return `Order ${id} · Shop requested row ${MISSING_ROW} of photo ${index + 1}`;
-}
-
-async function missingPhotos(id, job) {
-  $("edge-right").textContent = `Order ${id}`;
-  await showMoney(FEE + BOND);
-  if (!job.answer_by) {
-    const index = photos.length - 1;
-    const request = async () => {
-      busy("Requesting a row on Stellar…");
-      const sent = await buyer.demand(id, MISSING_ROW, index, saveHash("request"));
-      record(requestLabel(id, index), sent.hash);
-      await missingPhotos(id, await buyer.job(id));
-    };
-    return show(
-      element("h2", {}, "No photos received"),
-      text(
-        `The provider recorded the results on Stellar but kept the files. Request row ${MISSING_ROW} of photo ${index + 1} to pause payment. The provider has ${job.answer_secs} seconds to reply.`,
-      ),
-      button("Request a row", "main", () => attempt(request)),
-    );
-  }
-
-  const clock = text("");
-  const claim = button(`Claim ${FEE + BOND} test XLM`, "main", () =>
-    attempt(async () => {
-      busy("Claiming the payment and deposit…");
-      const sent = await buyer.default(id, saveHash("refund"));
-      await missingRefund(id, sent.hash);
-    }),
-  );
-  show(
-    element("h2", {}, "Payment paused"),
-    text(
-      `The shop requested row ${job.requested} of photo ${job.photo + 1}. If the provider misses the deadline, the shop can claim the payment and deposit.`,
-    ),
-    clock,
-    claim,
-  );
-  // Count from the last closed ledger so the device clock cannot shorten the wait.
-  claim.disabled = true;
-  const deadline = Number(job.answer_by);
-  const remaining = Math.min(Number(job.answer_secs), deadline - (await ledgerTime()));
-  const end = performance.now() + remaining * 1000;
-  while (clock.isConnected) {
-    const left = Math.ceil((end - performance.now()) / 1000);
-    if (left <= 0) {
-      clock.textContent = "Waiting for Stellar to confirm the deadline…";
-      if ((await ledgerTime()) >= deadline) break;
-    } else {
-      clock.textContent = `${left} s left to reply`;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  clock.textContent = "The provider missed the deadline.";
-  claim.disabled = false;
-}
-
-async function missingRefund(id, hash) {
-  await showMoney(0);
-  record(`Order ${id} · No reply in time. Shop received ${FEE + BOND} XLM`, hash);
-  remember(null);
-  show(
-    element("h2", {}, `Shop received ${FEE + BOND} test XLM`),
-    text(
-      `The provider never sent the row. The shop recovered its ${FEE} XLM payment and received the ${BOND} XLM deposit. Network fees are separate.`,
-    ),
-    button("Start another order", "main", chooseProvider),
-  );
-}
-
-async function resume() {
-  const state = JSON.parse(sessionStorage.getItem(session));
-  busy("Restoring the order from Stellar…");
-  await accounts();
-  startBalances = state.startBalances;
-  setPhotos(samples.slice(-state.size));
-  if (state.id == null) {
-    state.id = await opening(state.hash);
-    if (state.id == null) {
-      remember(null);
-      return chooseProvider();
-    }
-    remember(state);
-  }
-  const { id, kind } = state;
-  const job = await buyer.job(id);
-  if (
-    job.buyer !== buyer.address ||
-    job.provider !== provider.address ||
-    !same(roots(photos.map((p) => p.input)), job.input)
-  )
-    throw new Error("This order belongs to a different session.");
+async function place() {
   $("log").replaceChildren();
-  record(`Order ${id} · Shop paid ${FEE} XLM into the contract`, state.hash);
-  if (state.delivery && job.state !== "Open" && job.state !== "Cancelled")
-    recordDelivery(id, kind, state.delivery);
-  if (state.request && job.demands) record(requestLabel(id, job.photo), state.request);
-  if (state.refund && job.state === "Refunded") return missingRefund(id, state.refund);
+  progress(0);
+  await loadModel();
+  const [buyer, provider] = await openAccounts();
+  if (!order) {
+    startBalances = null;
+    await showMoney(0);
+    const opened = await buyer.open({
+      provider: provider.address,
+      fee: BigInt(FEE) * XLM,
+      bond: BigInt(BOND) * XLM,
+      input: photo.tiles,
+      deliverSecs: 900,
+      reviewSecs: REVIEW_SECS,
+      answerSecs: 60,
+    });
+    const cheats = crypto.getRandomValues(new Uint8Array(1))[0] < 128;
+    order = { id: opened.value, cheats, checked: [] };
+    record(`Order ${order.id} · You paid ${FEE} XLM into the contract`, opened.hash);
+  }
+  const { id } = order;
+  await showMoney(FEE);
+  progress(1);
+  const count = photo.tiles.length;
+  order.outputs ??= await provide(order.cheats, (n) => progress(1, count > 1 ? `, part ${n} of ${count}` : ""));
+  progress(2);
+  let job = await buyer.job(id);
   if (job.state === "Open") {
-    if (Number(job.deliver_by) > Date.now() / 1000) return deliver(id, kind);
-    const sent = await buyer.cancel(id);
-    record(`Order ${id} · Cancelled after the delivery deadline`, sent.hash);
+    const sent = await provider.deliver(id, order.outputs);
+    record(`Order ${id} · Provider locked ${BOND} XLM and delivered`, sent.hash);
+    job = await buyer.job(id);
   }
-  if (job.state === "Delivered") {
-    if (kind === "missing" && (job.answer_by || Number(job.review_until) > Date.now() / 1000))
-      return missingPhotos(id, job);
-    if (Number(job.review_until) + 6 <= Date.now() / 1000) {
-      round = { id };
-      await showMoney(FEE + BOND);
-      return show(
-        element("h2", {}, "The review period has ended"),
-        button("Pay the provider", "main", () => attempt(settle)),
-      );
-    }
-    return inspect(job, id, kind, await compute(kind));
-  }
-  await showMoney(0);
-  remember(null);
-  const status =
-    job.state === "Paid"
-      ? "Payment sent to the provider"
-      : job.state === "Refunded"
-        ? "Payment refunded to the shop"
-        : "The order was cancelled";
-  show(element("h2", {}, status), button("Start another order", "main", chooseProvider));
-}
-
-function same(a, b) {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
-async function inspect(job, id, kind, outputs) {
-  if (!same(roots(outputs), job.output)) throw new Error("The delivery doesn’t match the order.");
-  round = { id, kind, outputs, until: Number(job.review_until), checked: [] };
+  // Only accept files that match what the provider committed to on Stellar.
+  const received = roots(order.outputs);
+  if (!received.every((byte, i) => byte === job.output[i])) throw new Error("The delivery doesn’t match the order.");
+  order.until = Number(job.review_until);
+  order.brightness = join(photo, order.outputs);
   await showMoney(FEE + BOND);
-  $("photo").parentElement.classList.add("live");
-  select(photos.length - 1);
-  $("edge-right").textContent = `Order ${id}`;
-  review();
+  showDelivery();
 }
 
-function review() {
+function showDelivery() {
+  const { width, height, source } = photo;
+  const after = $("after");
+  after.width = width;
+  after.height = height;
+  const context = after.getContext("2d", { willReadFrequently: true });
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, width, height);
+  const image = context.getImageData(0, 0, width, height);
+  tint(image.data, order.brightness);
+  context.putImageData(image, 0, 0);
+  $("marks").setAttribute("viewBox", `0 0 ${width} ${height}`);
+  $("slide").hidden = false;
+  $("split").value = 50;
+  $("compare").style.setProperty("--split", "50%");
+  $("size").textContent = `${width} × ${height}`;
   show(
-    element("h2", {}, "Review the delivery"),
-    text(
-      photos.length > 1
-        ? "Check one random pixel in each of five photos, or select a photo and tap a pixel."
-        : "Check five random pixels or tap a spot on the photo. Your browser compares the brightness with the model’s result.",
-    ),
-    element("div", { className: "row" }, button(`Check ${CHECKS} random pixels`, "main", checkRandom)),
+    element("h2", {}, "Your photo is ready"),
+    text("Did the provider use the AI you paid for, or a cheaper resize? They can look almost the same."),
+    clock(),
+    row(button(`Check ${CHECKS} random pixels`, "main", inspect)),
   );
+}
+
+/** Counts down the review. When it ends without a dispute, the provider is paid. */
+function clock() {
+  const label = text("", "soft");
+  const { id, until } = order;
+  const tick = () => {
+    if (order?.id !== id || order.closed || !label.isConnected) return;
+    const left = until - now();
+    if (left > 0) {
+      label.textContent = `The provider gets paid in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} unless you dispute.`;
+      setTimeout(tick, 500);
+    } else {
+      label.textContent = "The time to dispute is over. Paying the provider…";
+      setTimeout(() => order?.id === id && attempt(pay), Math.max(0, left + LEDGER) * 1000);
+    }
+  };
+  setTimeout(tick);
+  return label;
 }
 
 function check(x, y) {
-  const start = performance.now();
-  const expected = pixel(model, input, x, y);
-  const ms = performance.now() - start;
-  const result = { index: selected, x, y, expected, delivered: round.image.at(x, y) };
-  mark(x, y, result.expected !== result.delivered);
-  strip.mark(selected, result.expected !== result.delivered);
-  round.checked.push(result);
-  return ms;
+  const at = locate(photo, x, y);
+  const expected = pixel(agreedModel, photo.tiles[at.index], at.x, at.y);
+  const delivered = order.outputs[at.index].at(at.x, at.y);
+  order.checked.push({ x, y, at, expected, delivered, gap: Math.abs(expected - delivered) });
 }
 
-function checkRandom() {
-  const random = crypto.getRandomValues(new Uint32Array(3 * CHECKS));
-  const available = photos.map((_, i) => i);
-  let ms = 0;
-  for (let i = 0; i < CHECKS; i++) {
-    select(photos.length === 1 ? 0 : available.splice(random[i * 3] % available.length, 1)[0]);
-    ms += check(random[i * 3 + 1] % WIDTH, random[i * 3 + 2] % HEIGHT);
-  }
-  round.checkMs = ms;
-  judge();
-}
-
-function duration(ms) {
-  if (ms < 1) return "under 1 ms";
-  return ms < 1000 ? `about ${Math.round(ms)} ms` : `about ${(ms / 1000).toFixed(1)} s`;
-}
-
-function timing() {
-  if (!Number.isFinite(round.checkMs)) return [];
-  const checkTime = `Checking ${CHECKS} random pixels took ${duration(round.checkMs)}.`;
-  const times = photos.map(({ input }) => references.get(input)?.ms);
-  if (round.kind !== "honest" || !times.every(Number.isFinite)) return [text(checkTime, "timing")];
-  const count = photos.length === 1 ? "1 photo" : `${photos.length} photos`;
-  const total = times.reduce((sum, ms) => sum + ms, 0);
-  return [text(`On this device, enlarging ${count} took ${duration(total)}. ${checkTime}`, "timing")];
-}
-
-function judge() {
-  const gap = (c) => Math.abs(c.expected - c.delivered);
-  const wrong = round.checked.filter(gap);
-  const total = round.checked.length;
-  if (!wrong.length) return waitForPayout(total);
-
-  const worst = wrong.reduce((a, b) => (gap(b) > gap(a) ? b : a));
-  select(worst.index);
-  const find = button("Find the largest difference", "link", () =>
-    attempt(async () => {
-      select(worst.index);
-      busy("Comparing every pixel in this photo…");
-      const best = clearest(round.image, await enlarge(input), WIDTH, HEIGHT);
-      if (best) check(...best);
-      judge();
-    }),
-  );
-  const map = button("Show differences on the photo", "link", () =>
-    attempt(async () => {
-      select(worst.index);
-      map.disabled = true;
-      map.textContent = "Calculating the differences…";
-      await enlarge(input);
-      const share = drawMistakes();
-      $("caption").textContent =
-        `${(share * 100).toFixed(0)}% of pixels differ. Brighter red shows a larger difference.`;
-      map.remove();
-    }),
-  );
+function inspect() {
+  const { width, height } = photo;
+  const random = crypto.getRandomValues(new Uint32Array(2 * CHECKS));
+  for (let i = 0; i < CHECKS; i++) check(random[2 * i] % width, random[2 * i + 1] % height);
+  drawMarks();
+  const wrong = order.checked.filter((c) => c.gap);
+  if (!wrong.length) return approve();
+  const worst = wrong.reduce((a, b) => (b.gap > a.gap ? b : a));
+  showPixel(worst);
   show(
-    element(
-      "h2",
-      {},
-      total === 1
-        ? "Pixel differs from the model"
-        : `${wrong.length} of ${total} pixels differed from the model`,
-    ),
-    element(
-      "p",
-      {},
-      `${photos.length > 1 ? "Photo " + (worst.index + 1) + " · " : ""}At (${worst.x}, ${worst.y}), the provider returned `,
-      element("strong", {}, String(worst.delivered)),
-      ". The expected brightness was ",
-      element("strong", {}, String(worst.expected)),
-      ".",
-    ),
-    ...timing(),
-    element(
-      "div",
-      { className: "row" },
-      button("Dispute this pixel", "wax", () => attempt(() => dispute(worst))),
-    ),
-    find,
-    map,
+    element("h2", {}, `${wrong.length} of ${order.checked.length} pixels are wrong`),
+    text("The provider didn’t deliver what the agreed AI makes. Ask the contract to check the clearest one."),
+    clock(),
+    row(button("Get my money back", "wax", () => attempt(() => dispute(worst)))),
   );
-  showLoupe(worst, text("The red outline marks the pixel the contract will check."));
 }
 
-function reviewSummary() {
-  const count = round.checked.length;
-  const full = references.size;
-  if (full === photos.length) return "The shop compared the full order.";
-  const checked = `The shop checked ${count} ${count === 1 ? "pixel" : "pixels"}`;
-  const extra = full ? ` and compared ${full} full ${full === 1 ? "photo" : "photos"}` : "";
-  const order = photos.length === 1 ? "the whole photo" : `all ${photos.length} photos`;
-  return `${checked}${extra}. Redoing the order would have required running the AI on ${order}.`;
+function approve() {
+  show(
+    element("h2", {}, `${order.checked.length} of ${order.checked.length} pixels match the AI`),
+    text("Your photo looks right. A small sample can still miss a few changed pixels."),
+    clock(),
+    row(button("Download photo", "main", download), button(`Check ${CHECKS} more`, "", inspect)),
+  );
+}
+
+function drawMarks() {
+  const size = Math.max(photo.width, photo.height) / 70;
+  $("marks").replaceChildren(
+    ...order.checked.map(({ x, y, gap }) => {
+      const mark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      for (const [name, value] of Object.entries({ cx: x, cy: y, r: size, "stroke-width": size / 3 })) mark.setAttribute(name, value);
+      mark.setAttribute("class", gap ? "wrong" : "right");
+      return mark;
+    }),
+  );
+}
+
+function showPixel({ x, y, at, expected, delivered }, ...words) {
+  const { width, height } = photo;
+  const value = (px, py) => {
+    const near = locate(photo, px, py);
+    return pixel(agreedModel, photo.tiles[near.index], near.x, near.y);
+  };
+  const side = (title, draw, level) =>
+    element("figure", {}, closeUp(x, y, draw, width, height), element("figcaption", {}, element("b", {}, String(level)), title));
+  $("loupe").replaceChildren(
+    side("delivered", (px, py) => order.brightness[py * width + px], delivered),
+    side("what the AI makes", value, expected),
+    element("div", { className: "words" }, ...words),
+  );
+  $("loupe").hidden = false;
 }
 
 async function dispute(evidence) {
-  $("photo").parentElement.classList.remove("live");
-  busy("Verifying the pixel on Stellar…");
-  select(evidence.index);
-  const { id, image } = round;
-  const sent = await buyer.dispute(id, input, image, evidence.x, evidence.y, evidence.index);
-  const verdict = sent.value;
-  record(`Order ${id} · Refund issued for the mismatch at (${evidence.x}, ${evidence.y})`, sent.hash);
+  const { id, outputs } = order;
+  const { at } = evidence;
+  if (order.until <= now()) return pay();
+  show(element("h2", {}, "Checking on Stellar"), text("The contract is calculating that pixel from your original…", "busy"));
+  const [buyer] = await accounts;
+  const sent = await buyer.dispute(id, photo.tiles[at.index], outputs[at.index], at.x, at.y, at.index);
+  order.closed = true;
+  record(`Order ${id} · Wrong pixel confirmed, you got ${FEE + BOND} XLM`, sent.hash);
   await showMoney(0);
-  remember(null);
-  showLoupe(
-    { ...evidence, ...verdict },
-    element("h2", {}, `Verified pixel value · ${verdict.expected}`),
-    text(
-      `The contract calculated ${verdict.expected} from the original photo. The provider delivered ${verdict.delivered}.`,
-    ),
+  showPixel(
+    { ...evidence, ...sent.value },
+    text(`The contract also got ${sent.value.expected}. It used only your original and the agreed AI.`),
   );
   show(
-    element("h2", {}, `Shop received ${FEE + BOND} test XLM`),
-    text(
-      `The contract returned the ${FEE} XLM payment and transferred the provider’s ${BOND} XLM deposit to the shop. Network fees are separate.`,
-    ),
-    text(`${reviewSummary()} The contract recalculated one pixel.`),
-    element("div", { className: "row" }, button("Start another order", "main", chooseProvider)),
+    element("h2", {}, `You got ${FEE + BOND} XLM`),
+    text(`That’s your ${FEE} XLM back and the provider’s ${BOND} XLM deposit. This provider had used a plain resize instead of the AI.`),
+    row(button("Order again", "main", ready), button("Another photo", "", start)),
   );
 }
 
-function waitForPayout(total) {
-  const { id, until } = round;
-  const heading = element("h2", {}, `${total} ${total === 1 ? "pixel matched" : "pixels matched"} the model`);
-  const clock = text("");
-  const pay = button("Pay the provider", "main", () => attempt(settle));
-  show(
-    heading,
-    ...timing(),
-    text("A small sample can miss changes. You can check more pixels during the review period."),
-    clock,
-    element("div", { className: "row" }, pay, button(`Check ${CHECKS} more`, "", checkRandom)),
-  );
-  const tick = () => {
-    if (round?.id !== id || !clock.isConnected) return;
-    // A few extra seconds, because the network's clock moves once per block.
-    const left = until + 6 - Math.floor(Date.now() / 1000);
-    pay.disabled = left > 0;
-    clock.textContent = left > 0 ? `Payment available in ${left} s.` : "The review period has ended.";
-    if (left > 0) setTimeout(tick, 500);
-  };
-  tick();
-}
-
-async function settle() {
-  $("photo").parentElement.classList.remove("live");
-  busy("Paying the provider…");
-  const { id } = round;
-  if (round.outputs) select(selected);
-  const sent = await buyer.settle(id);
-  record(`Order ${id} · Payment released after review`, sent.hash);
+async function pay() {
+  const { id, cheats } = order;
+  const [buyer, provider] = await accounts;
+  if ((await buyer.job(id)).state === "Delivered") {
+    const sent = await provider.settle(id);
+    record(`Order ${id} · Provider paid`, sent.hash);
+  }
+  order.closed = true;
   await showMoney(0);
-  remember(null);
+  const missed = order.checked.length ? "Your sample missed it." : "You didn’t check it.";
   show(
-    element("h2", {}, "Payment sent to the provider"),
-    text(`The provider received the shop’s ${FEE} test XLM payment and recovered the ${BOND} XLM deposit.`),
-    element("div", { className: "row" }, button("Start another order", "main", chooseProvider)),
+    element("h2", {}, "The provider got paid"),
+    text(cheats ? `This provider had cheated with a plain resize. ${missed}` : "This provider had used the AI you paid for."),
+    row(button("Download photo", "main", download), button("Another photo", "", start)),
   );
 }
 
-$("photo").addEventListener("click", (event) => {
-  if (locked || !$("photo").parentElement.classList.contains("live")) return;
-  const box = $("photo").getBoundingClientRect();
-  const x = Math.floor(((event.clientX - box.left) / box.width) * WIDTH);
-  const y = Math.floor(((event.clientY - box.top) / box.height) * HEIGHT);
-  check(Math.min(x, WIDTH - 1), Math.min(y, HEIGHT - 1));
-  judge();
+function download() {
+  $("after").toBlob((blob) => {
+    const link = element("a", { href: URL.createObjectURL(blob), download: `${photo.name.replace(/\.\w+$/, "")}-3x.png` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  });
+}
+
+// ---------- Controls ----------
+
+const take = (file) => file && attempt(() => load(file, file.name));
+$("choose").onclick = () => $("file").click();
+$("file").onchange = () => take($("file").files[0]);
+$("sample").onclick = () => attempt(async () => load(new Blob([await bytes(sampleUrl)]), "coffee.png"));
+$("split").oninput = () => $("compare").style.setProperty("--split", `${$("split").value}%`);
+
+$("frame").addEventListener("dragover", (event) => {
+  event.preventDefault();
+  $("drop").classList.toggle("over", !photo);
+});
+$("frame").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("frame").addEventListener("drop", (event) => {
+  event.preventDefault();
+  $("drop").classList.remove("over");
+  if (!photo) take(event.dataTransfer.files[0]);
+});
+// The photo lives only in this tab, so leaving would abandon an open order.
+addEventListener("beforeunload", (event) => {
+  if (order && !order.closed) event.preventDefault();
 });
 
-attempt(async () => {
-  busy("Loading sample photos…");
-  const [m, i, batch] = await Promise.all([modelUrl, inputUrl, catalogUrl].map(bytes));
-  model = m;
-  samples = catalog(batch, new Image(i, IN)).map((input) => ({ input, width: OUT, height: OUT }));
-  Object.assign(samples.at(-1), { width: 600, height: 399 });
-  $("money-held").textContent = "0";
-  if (sessionStorage.getItem(session)) return resume();
-  chooseProvider();
-});
+start();

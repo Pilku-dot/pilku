@@ -160,7 +160,7 @@ fn a_wrong_pixel_refunds_the_buyer_and_pays_the_bond() {
     assert_eq!(
         verdict,
         Verdict {
-            expected: 255,
+            expected: 209,
             delivered: 166
         }
     );
@@ -203,7 +203,7 @@ fn the_contract_agrees_with_the_full_model_everywhere_it_is_asked() {
             open_patch(&c.env, &root.try_into().unwrap(), x, y, &c.rows(y)).unwrap()
         });
         assert_eq!(
-            model::pixel(&model, x as usize, y as usize, &patch),
+            model::pixel(&model, &patch, (y % 3 * 3 + x % 3) as usize),
             c.honest.at(x, y)
         );
     }
@@ -459,7 +459,7 @@ fn false_rows_do_not_clear_the_request_and_late_answer_can_be_disputed() {
     assert_eq!(c.client.try_default(&id), Err(Ok(Error::WrongState)));
     c.wait(59);
     assert_eq!(c.client.try_settle(&id), Err(Ok(Error::TooEarly)));
-    assert_eq!(c.dispute(id, &c.fake, 353, 243).unwrap().expected, 255);
+    assert_eq!(c.dispute(id, &c.fake, 353, 243).unwrap().expected, 209);
     assert_eq!(c.balances(), (1250, 750, 0));
 }
 
@@ -542,7 +542,7 @@ fn only_matching_photo_indices_can_prove_a_batch_error() {
         Err(Ok(Error::BadProof))
     );
     c.client.show(&id, &row);
-    assert_eq!(dispute(1).unwrap().unwrap().expected, 255);
+    assert_eq!(dispute(1).unwrap().unwrap().expected, 209);
     assert_eq!(c.balances(), (1250, 750, 0));
 }
 
@@ -625,7 +625,7 @@ fn maximum_windows_are_payable_even_after_a_last_second_request() {
     c.env.as_contract(&c.client.address, || {
         let store = c.env.storage();
         assert!(store.instance().get_ttl() > 0);
-        for key in [Key::Job(id), Key::Model(0), Key::Model(1)] {
+        for key in [Key::Job(id), Key::Model] {
             assert!(store.persistent().get_ttl(&key) > 0);
         }
     });

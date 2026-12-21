@@ -18,7 +18,7 @@ test("the browser model matches the reference image, corners included", () => {
 });
 
 test("the fake differs at the demo pixel", () => {
-  assert.equal(pixel(model, input, 353, 243), 255);
+  assert.equal(pixel(model, input, 353, 243), 209);
   assert.equal(fake.at(353, 243), 166);
 });
 
