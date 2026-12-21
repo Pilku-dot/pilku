@@ -6,9 +6,18 @@ If the shop disputes a pixel, a Stellar contract calculates its brightness from 
 
 ## Why sample the work
 
-A basic resize can look like an AI enlargement in a catalog thumbnail. Running the agreed model again on every photo would repeat the work the shop paid for.
+A shop paid a provider to enlarge its catalog photos with a specific AI model. A thumbnail can’t tell the shop whether the provider used that model or a basic resize.
 
-On one computer, checking five pixels across five photos took **7.72 ms**. Enlarging all 20 photos took **3,996 ms**, about 500 times as long. This small model takes only a few seconds to rerun. Larger models remain untested, and a sample can miss isolated errors.
+On one computer, the shop could check five photos in about 30 ms at either order size. These approximate times include fingerprinting five delivered photos and checking one pixel in each. They exclude downloads, drawing and network activity.
+
+| Photos | Redo the order | Fingerprint 5 photos | Check 5 pixels | Total check | Redo / check |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 4,000 ms | 24 ms | 8 ms | 32 ms | 130× |
+| 100 | 20,100 ms | 21 ms | 8 ms | 29 ms | 700× |
+
+Five checks are likely to catch a basic resize across most of an order. If the provider used a basic resize on only 20 of 100 photos, the chance of finding a mismatch is **about 59% with five checks** and **about 99% with 25**. We calculated these odds for one random pixel per distinct photo. We assumed about 80.8% of pixels would differ on each substituted photo, the average we measured across six sample images with the edges cropped out. We haven’t tested the detection rates.
+
+This small model is cheap to rerun. Sampling could save more work on large sets of microscope or satellite images. We haven’t tested those uses or larger models. Larger models would need a different way to settle disputes.
 
 [VeriCompute](https://github.com/Isomkevin/VeriCompute#readme) requires a cryptographic proof of computation before each payout. Pixel Court needs no such proof for an undisputed order. The contract recalculates one pixel only during a dispute. That approach depends on a fixed model and someone checking the delivery before the deadline.
 
@@ -71,7 +80,7 @@ The prototype supports a single model that triples the width and height of a gra
 
 ## Reproduce the checks
 
-The [local benchmark](tools/measure.mjs) reports median model execution times for five rounds after one warm-up. The measurements above used Node.js 22.13.1 on Linux x64. They exclude loading, hashing, drawing and network activity. Run this after installing the web dependencies.
+After installing the web dependencies, run the [local benchmark](tools/measure.mjs). We used Node.js 22.13.1 on Linux x64. After one warm-up, the script enlarges the 20 sample photos five times. The median gives the 20-photo time. The sum gives the 100-photo time, with the same 20 samples repeated five times. For each size, the script reports the median of five combined checks and its breakdown. The page times the model calculations alone.
 
 ```bash
 node tools/measure.mjs
