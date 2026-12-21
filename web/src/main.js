@@ -280,7 +280,9 @@ function chooseProvider() {
   };
   show(
     element("h2", {}, "What did the provider deliver?"),
-    text(`The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`),
+    text(
+      `Choose a scenario to try. The contract holds the shop’s ${FEE} test XLM payment and the provider’s ${BOND} XLM deposit.`,
+    ),
     element(
       "div",
       { className: "choices" },

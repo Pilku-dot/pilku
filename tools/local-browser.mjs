@@ -24,6 +24,7 @@ try {
   const click = (name) => page.getByRole("button", { name }).click({ timeout: 8000 });
   const step = page.locator("#step");
   await step.getByText(/What did the provider deliver/).waitFor();
+  assert.match(await step.innerText(), /Choose a scenario to try/);
   assert.deepEqual(await step.locator(".choices button").allTextContents(), [
     "A basic resize instead of the agreed AI",
     "The agreed AI enlargement",
