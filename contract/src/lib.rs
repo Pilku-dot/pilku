@@ -1,4 +1,4 @@
-//! Pixel Court: pay for an AI image job, and get the money back if one pixel is wrong.
+//! Pilku: pay for an AI image job, and get the money back if one pixel is wrong.
 //!
 //! 1. The buyer opens a job and locks the fee.
 //! 2. The provider delivers: commits to the output image and locks a bond.

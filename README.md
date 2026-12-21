@@ -1,8 +1,10 @@
-# Pixel Court
+# Pilku
 
-Pixel Court lets a shop check photo enlargements before paying a provider. The shop can compare a few pixels with the output of the AI model specified in the order.
+Pilku lets a shop check photo enlargements before paying a provider. The shop can compare a few pixels with the output of the AI model specified in the order.
 
 If the shop disputes a pixel, a Stellar contract calculates its brightness from the original photo. A confirmed difference refunds the whole order and transfers the provider’s deposit to the shop. After the review period, the provider can collect both amounts if no dispute succeeded and no request for a missing row is pending.
+
+The name comes from the Finnish *pilkku*, a word for a dot or a comma, with one k left out. Pilku settles a dispute by checking a single dot of a photo.
 
 ## Why sample the work
 
@@ -19,7 +21,7 @@ Five checks are likely to catch a basic resize across most of an order. If the p
 
 This small model is cheap to rerun. Sampling could save more work on large sets of microscope or satellite images. We haven’t tested those uses or larger models. Larger models would need a different way to settle disputes.
 
-[VeriCompute](https://github.com/Isomkevin/VeriCompute#readme) requires a cryptographic proof of computation before each payout. Pixel Court needs no such proof for an undisputed order. The contract recalculates one pixel only during a dispute. That approach depends on a fixed model and someone checking the delivery before the deadline.
+[VeriCompute](https://github.com/Isomkevin/VeriCompute#readme) requires a cryptographic proof of computation before each payout. Pilku needs no such proof for an undisputed order. The contract recalculates one pixel only during a dispute. That approach depends on a fixed model and someone checking the delivery before the deadline.
 
 ## How to run
 
@@ -44,6 +46,13 @@ The demo allows 45 seconds for review when you choose the AI model and 15 minute
 ## Verified on Stellar testnet
 
 Contract [`CCD6WTW7CM3MESGU3Y4M2OXJXOZGQLTQSH4F6POZ5AWLPTIYGFI3TWEH`](https://stellar.expert/explorer/testnet/contract/CCD6WTW7CM3MESGU3Y4M2OXJXOZGQLTQSH4F6POZ5AWLPTIYGFI3TWEH)
+
+The contract’s source keeps its first name, `pixel_court`. Renaming it would change the compiled file, which currently matches the deployed one. Both have the SHA-256 hash `83c436799d094aee4c577c9f567fb65fdbf64d58921341a4b4611e9e1785f7e6`. To compare them, use Stellar CLI 30.1.0.
+
+```bash
+cd contract && stellar contract build && sha256sum target/wasm32v1-none/release/pixel_court.wasm
+stellar contract fetch --id CCD6WTW7CM3MESGU3Y4M2OXJXOZGQLTQSH4F6POZ5AWLPTIYGFI3TWEH --network testnet --out-file live.wasm && sha256sum live.wasm
+```
 
 These are separate testnet jobs. The first three transactions cover one batch with exactly one altered pixel. The batch dispute was 7,100 bytes and declared 166,613,703 instructions. Fees are amounts charged in these runs and can vary.
 

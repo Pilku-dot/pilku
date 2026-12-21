@@ -25,7 +25,7 @@ $("contract").href = contractUrl;
 let model, input, samples, buyer, provider, startBalances;
 let photos, strip, selected, worker;
 let locked = false;
-const session = "pixel-court-" + CONTRACT;
+const session = "pilku-" + CONTRACT;
 function remember(state) {
   if (state) sessionStorage.setItem(session, JSON.stringify(state));
   else sessionStorage.removeItem(session);
