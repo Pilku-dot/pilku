@@ -1,5 +1,7 @@
 # Pilku
 
+[Try Pilku on Stellar testnet](https://pilku.vercel.app/). The demo uses sample photos and test XLM. No wallet is required.
+
 Pilku lets a shop check photo enlargements before paying a provider. The shop can compare a few pixels with the output of the AI model specified in the order.
 
 If the shop disputes a pixel, a Stellar contract calculates its brightness from the original photo. A confirmed difference refunds the whole order and transfers the provider’s deposit to the shop. After the review period, the provider can collect both amounts if no dispute succeeded and no request for a missing row is pending.
