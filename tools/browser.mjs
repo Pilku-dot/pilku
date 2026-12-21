@@ -23,6 +23,16 @@ try {
   );
   const press = (name) => page.getByRole("button", { name }).click({ timeout: 90_000 });
   const heading = (name) => page.getByRole("heading", { name }).waitFor({ timeout: 90_000 });
+  const timing = page.locator("#step .timing");
+  const duration = String.raw`(?:under 1 ms|about \d+(?:\.\d+)? (?:ms|s))`;
+  const checkTime = `Checking 5 random pixels took ${duration}\\.`;
+  const comparison = new RegExp(`^On this device, enlarging 20 photos took ${duration}\\. ${checkTime}$`);
+  const phone = async (name) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await shot(name);
+    await page.setViewportSize({ width: 1366, height: 768 });
+  };
 
   await page.goto(url);
   await heading(/Choose a delivery/);
@@ -38,7 +48,9 @@ try {
   await shot("2-delivered");
   await press(/random pixels/);
   await heading(/pixels? differed from the model/);
+  assert.match(await timing.innerText(), new RegExp(`^${checkTime}$`));
   await shot("3-wrong");
+  await phone("3-wrong-phone");
   await press(/Show differences/);
   await page.locator("#marks.on-map").waitFor();
   await shot("4-map");
@@ -56,9 +68,17 @@ try {
 
   await press(/another order/);
   await press(/Use the agreed AI/);
+  await heading(/Review the delivery/);
+  await page.reload();
+  await heading(/Review the delivery/);
   await press(/random pixels/);
-  await heading(/pixels matched the model/);
+  await heading(/5 pixels matched the model/);
+  assert.match(await timing.innerText(), comparison);
   await shot("6-honest");
+  await press(/Check 5 more/);
+  await heading(/10 pixels matched the model/);
+  assert.match(await timing.innerText(), comparison);
+  await phone("6-honest-phone");
   await press(/Pay the provider/);
   await heading(/Payment sent to the provider/);
   await shot("7-paid");

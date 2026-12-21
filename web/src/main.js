@@ -40,10 +40,10 @@ async function accounts() {
 const references = new Map();
 
 async function enlarge(original) {
-  if (references.has(original)) return references.get(original);
+  if (references.has(original)) return references.get(original).image;
   worker ??= new Worker(new URL("./enlarge.worker.js", import.meta.url), { type: "module" });
-  const result = await new Promise((resolve, reject) => {
-    worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.pixels));
+  const { pixels, ms } = await new Promise((resolve, reject) => {
+    worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data));
     worker.onerror = () => {
       worker.terminate();
       worker = null;
@@ -51,8 +51,8 @@ async function enlarge(original) {
     };
     worker.postMessage({ model, pixels: original.pixels });
   });
-  const image = new Image(result, OUT);
-  references.set(original, image);
+  const image = new Image(pixels, OUT);
+  references.set(original, { image, ms });
   return image;
 }
 let round = null; // The job being judged: { id, kind, image, until, checked }
@@ -131,11 +131,12 @@ function drawPhoto(image, scale = 1) {
 }
 
 function drawMistakes() {
+  const expected = references.get(input).image;
   const data = photo.createImageData(WIDTH, HEIGHT);
   let wrong = 0;
   for (let y = 0, i = 0; y < HEIGHT; y++)
     for (let x = 0; x < WIDTH; x++, i += 4) {
-      const difference = Math.abs(round.image.at(x, y) - references.get(input).at(x, y));
+      const difference = Math.abs(round.image.at(x, y) - expected.at(x, y));
       if (difference) wrong++;
       const heat = difference ? 70 + Math.min(185, difference * 9) : 0;
       data.data.set([heat, heat * 0.27, heat * 0.16, 255], i);
@@ -525,27 +526,41 @@ function review() {
 }
 
 function check(x, y) {
-  const result = {
-    index: selected,
-    x,
-    y,
-    expected: pixel(model, input, x, y),
-    delivered: round.image.at(x, y),
-  };
+  const start = performance.now();
+  const expected = pixel(model, input, x, y);
+  const ms = performance.now() - start;
+  const result = { index: selected, x, y, expected, delivered: round.image.at(x, y) };
   mark(x, y, result.expected !== result.delivered);
   strip.mark(selected, result.expected !== result.delivered);
   round.checked.push(result);
-  return result;
+  return ms;
 }
 
 function checkRandom() {
   const random = crypto.getRandomValues(new Uint32Array(3 * CHECKS));
   const available = photos.map((_, i) => i);
+  let ms = 0;
   for (let i = 0; i < CHECKS; i++) {
     select(photos.length === 1 ? 0 : available.splice(random[i * 3] % available.length, 1)[0]);
-    check(random[i * 3 + 1] % WIDTH, random[i * 3 + 2] % HEIGHT);
+    ms += check(random[i * 3 + 1] % WIDTH, random[i * 3 + 2] % HEIGHT);
   }
+  round.checkMs = ms;
   judge();
+}
+
+function duration(ms) {
+  if (ms < 1) return "under 1 ms";
+  return ms < 1000 ? `about ${Math.round(ms)} ms` : `about ${(ms / 1000).toFixed(1)} s`;
+}
+
+function timing() {
+  if (!Number.isFinite(round.checkMs)) return [];
+  const checkTime = `Checking ${CHECKS} random pixels took ${duration(round.checkMs)}.`;
+  const times = photos.map(({ input }) => references.get(input)?.ms);
+  if (round.kind !== "honest" || !times.every(Number.isFinite)) return [text(checkTime, "timing")];
+  const count = photos.length === 1 ? "1 photo" : `${photos.length} photos`;
+  const total = times.reduce((sum, ms) => sum + ms, 0);
+  return [text(`On this device, enlarging ${count} took ${duration(total)}. ${checkTime}`, "timing")];
 }
 
 function judge() {
@@ -588,6 +603,7 @@ function judge() {
     text(
       `${photos.length > 1 ? "Photo " + (worst.index + 1) + " · " : ""}At (${worst.x}, ${worst.y}), the provider returned ${worst.delivered}. The expected brightness was ${worst.expected}.`,
     ),
+    ...timing(),
     element(
       "div",
       { className: "row" },
@@ -637,6 +653,7 @@ function waitForPayout(total) {
   const pay = button("Pay the provider", "main", () => attempt(settle));
   show(
     heading,
+    ...timing(),
     text("A small sample can miss changes. You can check more pixels during the review period."),
     clock,
     element("div", { className: "row" }, pay, button(`Check ${CHECKS} more`, "", checkRandom)),
