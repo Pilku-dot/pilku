@@ -61,9 +61,10 @@ async function act(send, text, done) {
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
 try {
   if (!/^[GC][A-Z2-7]{55}$/.test(owner)) throw new Error("This link has no ad space in it. Ask the website’s owner for the right one.");
+  const ads = samples();
   look = await reader();
   await refresh();
-  const chosen = chooser(await samples(), () => $("result").replaceChildren());
+  const chosen = chooser(await ads, () => $("result").replaceChildren());
   $("offer").onclick = () => {
     if (!$("link").reportValidity()) return;
     const { rule } = space.terms;

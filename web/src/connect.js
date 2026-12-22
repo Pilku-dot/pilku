@@ -26,6 +26,7 @@ export function connect(use, fail, wait) {
   };
   $("test").onclick = () => go("test");
   $("wallet").onclick = () => go("wallet");
+  for (const id of ["test", "wallet"]) $(id).disabled = false;
   const before = localStorage.getItem(CHOICE);
   if (before in open) go(before);
 }

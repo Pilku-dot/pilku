@@ -81,6 +81,7 @@ async function prepare() {
 }
 
 const chosen = chooser(await samples(), ({ own }) => $("result").replaceChildren(...(own ? [soft("If you offer this picture, it becomes public on the test network.")] : [])));
+$("offer").disabled = false;
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
 const ready = prepare();
 ready.catch((error) => {

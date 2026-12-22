@@ -12,6 +12,11 @@ const failures = [];
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const person = async () => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 860 }, permissions: ["clipboard-read", "clipboard-write"] });
+  // Pictures arrive slowly, as they do on the real web.
+  await context.route("**/samples/*", async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
   context.on("weberror", (e) => failures.push(e.error().message));
   return context.newPage();
 };
