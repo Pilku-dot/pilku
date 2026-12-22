@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your ad space | Pilku</title>
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="./">Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>Your ad space</h1>
+        <p id="lead">Choose an account. It owns the space and receives the payments.</p>
+      </section>
+
+      <section id="connect" class="split">
+        <h2>Account</h2>
+        <div class="stack">
+          <div class="row"><button type="button" class="main" id="test">Use a test account</button><button type="button" id="wallet">Connect Varial wallet</button></div>
+          <p class="soft">A test account needs no wallet and is saved in this browser. If you clear the browser’s data, you lose the space.</p>
+        </div>
+      </section>
+
+      <div id="message" class="message" aria-live="polite"></div>
+
+      <div id="space" hidden>
+        <section class="split">
+          <div><h2>Terms</h2><p class="soft" id="who"></p></div>
+          <form id="terms">
+            <label class="wide">Website name<input id="name" required maxlength="60" placeholder="Craft Corner" autocomplete="off" /></label>
+            <label>Starting price, test XLM<input id="top" type="number" required min="0.1" max="1000000" step="any" value="50" /></label>
+            <label>Lowest price, test XLM<input id="floor" type="number" required min="0.1" max="1000000" step="any" value="5" /></label>
+            <label>Hours to fall to the lowest price<input id="fall" type="number" required min="0.1" max="8760" step="any" value="48" /></label>
+            <label>Hours each ad is guaranteed<input id="hold" type="number" required min="0" max="120" step="any" value="24" /></label>
+            <fieldset class="wide">
+              <legend>Who decides</legend>
+              <label><input type="radio" name="rule" value="1" checked /><span>The rule <b>No alcohol</b>. The AI decides the clear cases and you answer the rest.</span></label>
+              <label><input type="radio" name="rule" value="0" /><span>I decide on every ad.</span></label>
+            </fieldset>
+            <div class="wide"><button class="main" id="save">Open my ad space</button></div>
+          </form>
+        </section>
+
+        <div id="opened" hidden>
+          <section class="split">
+            <h2>Put it on your website</h2>
+            <div class="stack">
+              <p>Paste this where the ad should be.</p>
+              <pre><code id="code"></code></pre>
+              <div class="row"><button type="button" id="copy">Copy the code</button><a class="button" id="page" target="_blank">Open your advertiser page</a></div>
+            </div>
+          </section>
+          <section class="split">
+            <div><h2>What visitors see</h2><p class="soft" id="state"></p></div>
+            <div class="stack"><iframe id="preview" width="256" height="284" title="Your ad space"></iframe><button type="button" id="remove" hidden>Take down the current ad</button></div>
+          </section>
+          <section class="split">
+            <h2>Ads that wait for you</h2>
+            <div id="waiting" class="stack" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <script type="module" src="/src/owner.js"></script>
+  </body>
+</html>

@@ -4,84 +4,84 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pilku</title>
-    <meta name="description" content="An ad space that looks at each ad. A contract on Stellar refuses alcohol and takes payment only for ads that go up." />
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
   </head>
   <body>
     <header class="top">
-      <strong>Pilku</strong>
-      <a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a>
+      <a class="name" href="./">Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
     </header>
 
     <main>
-      <section class="intro">
-        <h1>An ad space that refuses alcohol ads</h1>
-        <p>A contract on Stellar looks at each ad with a small AI. If the ad is fine, it goes up and the website is paid. If it shows alcohol, nobody pays.</p>
-      </section>
-
-      <div class="bench">
-        <section class="site" aria-label="Example website">
-          <div class="bar"><i></i><i></i><i></i><span>Example website</span></div>
+      <section class="hero">
+        <div>
+          <h1>An ad space for your website that refuses alcohol ads</h1>
+          <p>Advertisers pay you directly. Before an ad goes up, a contract on Stellar looks at the picture with a small AI.</p>
+          <div class="row"><a class="button main" href="./owner.html">Open your ad space</a><a class="button" href="./example.html">Try the example</a></div>
+        </div>
+        <div class="site" role="img" aria-label="A website for kids with a lemonade ad in its ad space">
+          <div class="bar"><i></i><i></i><i></i><span>Your website</span></div>
           <div class="page">
             <div class="story">
-              <h2>Craft Corner</h2>
+              <b class="title">Craft Corner</b>
               <p>Paper, glue and glitter for kids</p>
-              <div class="cut" aria-hidden="true"><b></b><b></b><b></b></div>
-              <h3>Make a paper boat</h3>
-              <p>Fold a sheet in half, turn down the corners and pull the sides apart. It floats for about ten minutes.</p>
+              <div class="cut"><b></b><b></b><b></b></div>
+              <b>Make a paper boat</b>
+              <p>Fold a sheet in half, turn down the corners and pull the sides apart.</p>
             </div>
-            <figure class="spot">
-              <div id="ad"><span>This ad space is free</span></div>
-              <figcaption><b id="price">—</b><span id="falls">Making two test accounts, about 10 seconds</span></figcaption>
-            </figure>
+            <div class="shot"><img src="./samples/lemonade.png" width="256" height="256" alt="" /><span>Ad <u>Advertise here</u></span></div>
           </div>
-        </section>
-
-        <section class="panel">
-          <h2>Put an ad here</h2>
-          <div class="ads" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
-          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
-          <button type="button" class="main" id="offer">Offer this ad</button>
-          <div id="result" aria-live="polite"></div>
-        </section>
-      </div>
-
-      <dl class="money" aria-label="Balances in test XLM">
-        <div><dt>You, the advertiser</dt><dd id="money-buyer">—</dd></div>
-        <div><dt>Waiting in the contract</dt><dd id="money-held">0</dd></div>
-        <div><dt>The website’s owner</dt><dd id="money-owner">—</dd></div>
-      </dl>
-
-      <section class="owner">
-        <div>
-          <h2>The owner’s side</h2>
-          <p class="soft">In this demo you play both people.</p>
-        </div>
-        <div>
-          <label class="switch"><input type="checkbox" id="ai" checked disabled /><span>Let the AI decide the clear cases</span></label>
-          <div id="waiting" aria-live="polite"></div>
-          <button type="button" id="remove" hidden>Take down the current ad</button>
         </div>
       </section>
 
-      <section class="notes">
+      <section class="split">
+        <h2>Connect your website</h2>
+        <ol class="steps">
+          <li><h3>Open your space</h3><p>Choose your prices and how long each ad stays. The price starts high and falls until someone takes the space.</p></li>
+          <li>
+            <h3>Paste this into your page</h3>
+            <pre><code>&lt;iframe src="https://pilku.vercel.app/embed.html?owner=<mark>YOUR ACCOUNT</mark>"
+  width="256" height="284" style="border:0" title="Advertisement"&gt;&lt;/iframe&gt;</code></pre>
+            <p>We fill in your account for you. It works on any website where you can add HTML.</p>
+          </li>
+          <li><h3>Share your advertiser page</h3><p>Every ad space has its own page where advertisers send a picture, a link and the payment. “Advertise here”, under the ad, leads to it.</p></li>
+        </ol>
+      </section>
+
+      <section class="split">
+        <h2>What happens to an ad</h2>
+        <table>
+          <thead><tr><th scope="col">The AI sees</th><th scope="col">The ad</th><th scope="col">The payment</th></tr></thead>
+          <tbody>
+            <tr class="yes"><th scope="row">No alcohol</th><td>Goes up</td><td>Goes to you at once</td></tr>
+            <tr class="no"><th scope="row">Alcohol</th><td>Is refused</td><td>Stays with the advertiser</td></tr>
+            <tr class="unsure"><th scope="row">Not sure</th><td>Waits for your yes or no</td><td>Waits in the contract, and goes back if you say no</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="split">
+        <h2>Rules</h2>
+        <div class="text">
+          <p>Today there is one rule, <b>No alcohol</b>. You can also turn the AI off and decide on every ad yourself.</p>
+          <p>A rule is a small AI stored in the contract as data, so the contract can take new ones without being changed. A website about pets could accept only pet food, for example. That one doesn’t exist yet.</p>
+          <p>Every AI must have the same structure and size, 149,604 bytes, because it has to run inside one Stellar transaction. Large AI models don’t fit. To make ours, we let a large open model teach a small one.</p>
+        </div>
+      </section>
+
+      <section class="split">
         <h2>What to know</h2>
-        <ul>
-          <li>The AI runs inside the contract, in the same transaction as the payment. The page shows the exact pixels the contract saw.</li>
-          <li>It makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner.</li>
-          <li>It can’t read. An ad that only says “beer” can go up, so the owner can always take an ad down.</li>
-          <li>Everything here uses test money. Ads you offer, even refused ones, become public on the test network, so don’t upload private pictures.</li>
-          <li>An ad stays up for about a week at most. Someone else can take the space sooner by paying the price.</li>
+        <ul class="text">
+          <li>The AI makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner.</li>
+          <li>It looks only at the picture. It can’t read words and doesn’t open the link. You can take any ad down at any time.</li>
+          <li>An ad stays up for about a week at most.</li>
+          <li>This is a prototype on Stellar’s test network. The money isn’t real.</li>
         </ul>
-      </section>
-
-      <section id="record" class="owner" hidden>
-        <h2>Transactions</h2>
-        <ol id="log"></ol>
       </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
-    <script type="module" src="/src/main.js"></script>
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <script type="module" src="/src/home.js"></script>
   </body>
 </html>

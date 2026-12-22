@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Advertise | Pilku</title>
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="./">Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1 id="title">Advertise on this website</h1>
+        <p id="rule">Getting the ad space</p>
+      </section>
+
+      <div class="bench" id="bench" hidden>
+        <section class="now">
+          <h2>In the space now</h2>
+          <figure class="spot"><div id="ad"></div><figcaption><b id="price"></b><span id="falls"></span></figcaption></figure>
+          <p class="soft" id="hold"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Offer your ad</h2>
+          <div class="ads" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
+          <label class="field">Where the ad leads<input id="link" type="url" value="https://" maxlength="200" pattern="https://.+" required /></label>
+          <div class="row" id="connect"><button type="button" class="main" id="test">Use a test account</button><button type="button" id="wallet">Connect Varial wallet</button></div>
+          <button type="button" class="main" id="offer" hidden>Offer this ad</button>
+          <p class="soft" id="who">You need an account to pay. A test account needs no wallet. Pictures you offer become public on the test network, even refused ones.</p>
+          <div id="result" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <section class="split" id="mine" hidden>
+        <h2>Your ads that wait</h2>
+        <div id="waiting" class="stack" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <script type="module" src="/src/space.js"></script>
+  </body>
+</html>

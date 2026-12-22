@@ -25,8 +25,14 @@ ID=$(stellar contract deploy --wasm contract/target/wasm32v1-none/release/pilku.
 PARTS=$(mktemp -d)
 trap 'rm -rf "$PARTS"' EXIT
 split -b 60000 -d -a 1 model/model.bin "$PARTS/part"
+HASHES=$(sha256sum "$PARTS"/part? | awk '{printf "%s\"%s\"", (NR > 1 ? "," : ""), $1}')
+# Below low the ad goes up, from high on it is refused. Chosen on 1,044 ads kept out of
+# training: 5% of those with alcohol scored below low, and 5% of the others high or more.
+RULE=$(stellar contract invoke --id "$ID" --source deployer "${NET[@]}" -- add_rule \
+  --rule "{\"name\":\"No alcohol\",\"low\":-56669,\"high\":12390,\"hashes\":[$HASHES]}")
+[ "$RULE" = 1 ]
 for part in 0 1 2; do
-  stellar contract invoke --id "$ID" --source deployer "${NET[@]}" -- install --part "$part" --bytes-file-path "$PARTS/part$part"
+  stellar contract invoke --id "$ID" --source deployer "${NET[@]}" -- install --rule 1 --part "$part" --bytes-file-path "$PARTS/part$part"
 done
 
 printf '{\n  "contract": "%s",\n  "rpc": "%s",\n  "passphrase": "%s",\n  "faucet": "%s",\n  "explorer": "%s"\n}\n' \

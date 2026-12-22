@@ -1,11 +1,11 @@
-// Walks through the whole page in a real browser.
-//   CHROME=<path to chrome> node tools/browser.mjs [address] [folder for pictures]
+// Walks through the example page in a real browser.
+//   CHROME=<path to chrome> node tools/example.browser.mjs [address] [folder for pictures]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const { chromium } = createRequire(new URL("../web/package.json", import.meta.url))("playwright-core");
-const [url = "http://localhost:4173/", folder] = process.argv.slice(2);
+const [url = "http://localhost:4173/example.html", folder] = process.argv.slice(2);
 const sample = (name) => fileURLToPath(new URL(`../web/public/samples/${name}.png`, import.meta.url));
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const slow = { timeout: 60000 };

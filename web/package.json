@@ -10,6 +10,7 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",
     "@stellar/stellar-sdk": "17.5.0",
+    "@stellar/varial-sdk": "7.0.0",
     "buffer": "^6.0.3"
   },
   "devDependencies": {

@@ -1,16 +1,28 @@
 # Pilku
 
-Pilku is an ad space that looks at each ad before selling itself. The website's owner sets one rule, no alcohol. A contract on Stellar runs a small AI on the ad's pixels, in the same transaction as the payment.
+Pilku gives any website an ad space that looks at each ad before selling itself. The owner pastes one line of HTML. Advertisers pay the owner directly in XLM. A contract on Stellar runs a small AI on the ad's pixels, in the same transaction as the payment.
 
-| The AI's answer | What happens |
-|---|---|
-| No alcohol | The ad goes up and the owner is paid |
-| Alcohol | The ad is refused and the advertiser keeps the money |
-| Not sure | The ad is not up. The payment waits in the contract until the owner says yes or no |
+| The AI sees | The ad | The payment |
+|---|---|---|
+| No alcohol | Goes up | Goes to the owner at once |
+| Alcohol | Is refused | Stays with the advertiser |
+| Not sure | Waits for the owner's yes or no | Waits in the contract, and goes back after a no |
 
-The price falls with time until someone takes the space, then starts high again. The owner can turn the AI off and decide on every ad, and can take an ad down at any time.
+The price falls with time until someone takes the space. The owner sets how long each ad is guaranteed, can decide on every ad without the AI, and can take an ad down at any time.
 
 The name comes from the Finnish *pilkku*, a dot, with one k left out.
+
+## Connect a website
+
+1. On **Your ad space**, choose a test account or connect the Varial wallet (called Freighter until 2026), then set the prices.
+2. Paste the code it gives you into your page. The frame is about 2 KB of JavaScript and reads the ad straight from the ledger.
+
+   ```html
+   <iframe src="https://pilku.vercel.app/embed.html?owner=G..."
+     width="256" height="284" style="border:0" title="Advertisement"></iframe>
+   ```
+
+3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, a link and the payment.
 
 ## Run it
 
@@ -20,44 +32,54 @@ You need Node.js 22 or newer and an internet connection. No wallet or key is nee
 cd web && npm ci && npm run dev
 ```
 
-Open the address Vite prints. The page makes two temporary accounts with test money, one for the advertiser and one for the owner, so you can play both. Offer the lemonade ad, the beer ad and the iced coffee ad, or upload a picture of your own. Offered pictures become public on the test network.
+Open the address Vite prints. **Example** is the quickest way to see it work: it makes two temporary accounts, so you play both the advertiser and the owner. Offer the lemonade ad, the beer ad and the iced coffee ad, or upload a picture of your own. Offered pictures become public on the test network.
 
 ## On Stellar testnet
 
-Contract [`CDWWRIX6JRWSB4ADCC4N7G4ON4P3M44RODZMQTB4XCLWL5WUVDIDOCPT`](https://stellar.expert/explorer/testnet/contract/CDWWRIX6JRWSB4ADCC4N7G4ON4P3M44RODZMQTB4XCLWL5WUVDIDOCPT)
+Contract [`CBAZTJ2IDXYFXAB65UQ2D4ISWTTW2OPFPKL4UVMNXO6FYBBUJVXUB734`](https://stellar.expert/explorer/testnet/contract/CBAZTJ2IDXYFXAB65UQ2D4ISWTTW2OPFPKL4UVMNXO6FYBBUJVXUB734)
 
 | What happened | Fee in test XLM |
 |---|---:|
-| [Beer ad refused](https://stellar.expert/explorer/testnet/tx/62537bc376fd2d157b43d73bd97ebd6c9811d1bd1d521b529a696d23443df338) | 0.031 |
-| [Lemonade ad up, owner paid](https://stellar.expert/explorer/testnet/tx/02136822db78b142d94e090357c9f19f4eef434092e351a8f9cb56685842ad92) | 2.377 |
-| [Iced coffee ad waits](https://stellar.expert/explorer/testnet/tx/f41e7ee19c637b58cdc89992b9d24a3efd8187b9a6e0bbe7617c90344e2a9753) | 2.368 |
-| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/c50098f6925cbb29b71fbed44c1c471e6807edd0d6a9b34c1bf9c7056d324e47) | 0.001 |
-| [New ad replaces the lemonade ad](https://stellar.expert/explorer/testnet/tx/566f69d7dbdbe9168a0e26c27fa28d80b8250f60585ae22ad16c3a983776d265) | 0.034 |
+| [Owner opens a space](https://stellar.expert/explorer/testnet/tx/1c3f700574bda0f774a0e22221a9ec481371d8a0aa63267f5dcaee0019a07940) | 0.161 |
+| [Beer ad refused](https://stellar.expert/explorer/testnet/tx/8ba453ce07e9aedf4dd1a833c6ba5fa0c8f646de877a594be9d4bb538189323f) | 0.031 |
+| [Iced coffee ad waits](https://stellar.expert/explorer/testnet/tx/844a5a02c8f91a766aed3d4e80c396ec9116adc8d1b3f1b5a77d70420384868a) | 2.489 |
+| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/7ad956b62be037831598b724f3b229bd0d5b88b37d7e4a53c827223d6ab14f77) | 0.001 |
+| [Lemonade ad up, owner paid](https://stellar.expert/explorer/testnet/tx/c217b78679799d225d9fa3d1e4d28e52090c74269bb1b52fc5bdb9be34548ecf) | 2.311 |
+| [New ad replaces the lemonade ad](https://stellar.expert/explorer/testnet/tx/c007284e5dcf36847d7e3e09089ad131cd26e0085c11e90b62114bcd6c5a3a70) | 0.035 |
 
 The first ad in a space costs more because its fee pays for a week of storage. Fees can vary.
 
-The deployed code has the SHA-256 hash `c8749449485e175ea34df70c129d4e13f59b7e1c1d7a86dde2fc90c13a35618c`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
+The deployed code has the SHA-256 hash `62cb784299b01cb86761f490cad69f1697e93ac507143769f1654ccd0cf83051`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
 
 ```bash
 cd contract && stellar contract build && sha256sum target/wasm32v1-none/release/pilku.wasm
 ```
 
 ```bash
-stellar contract fetch --id CDWWRIX6JRWSB4ADCC4N7G4ON4P3M44RODZMQTB4XCLWL5WUVDIDOCPT --network testnet --out-file live.wasm && sha256sum live.wasm
+stellar contract fetch --id CBAZTJ2IDXYFXAB65UQ2D4ISWTTW2OPFPKL4UVMNXO6FYBBUJVXUB734 --network testnet --out-file live.wasm && sha256sum live.wasm
 ```
 
 ## How it works
 
-The page reduces the ad to 128 × 128 pixels and sends all 49,152 bytes to the [contract](contract/src/lib.rs). The contract stores the ad that goes up, so the page shows exactly what the AI saw.
+The page reduces the ad to 128 × 128 pixels and sends all 49,152 bytes to the [contract](contract/src/lib.rs). The contract stores the ad that goes up, so visitors see exactly what the AI saw.
 
-The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. It takes 149,604 bytes, stored in three parts. The contract accepts only parts that match hashes written in its code. Offers needed about 308 million instructions in our tests. Stellar allows 400 million in a transaction.
+All websites share one contract. A space belongs to the account that opened it, and payments go from the advertiser to that account in the same transaction. Only ads that wait leave money in the contract.
 
-- `offer` sends an ad and a payment that covers the price. The change comes back in the same transaction.
-- `answer` is the owner's yes or no to an ad that waits. Yes works only while the payment covers the current price, so a waiting ad can't push out someone who paid more.
+- `open` creates the caller's space or changes its terms. An ad that is up keeps its guaranteed time.
+- `offer` sends an ad, its link and a payment that covers the price. The change comes back in the same transaction.
+- `answer` is the owner's yes or no to an ad that waits.
 - `withdraw` lets an advertiser stop waiting and take the payment back, even after the picture is gone.
 - `look` returns the AI's answer without selling anything.
 
 An ad's picture stays in the contract for about a week, then the ledger deletes it. The advertiser pays the network fee even when the ad is refused.
+
+### Rules are data
+
+The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. Its structure is code. The 149,604 bytes it learned are data, stored in three parts under a rule's number. Rule 1 is "No alcohol", and it is the only one today.
+
+`add_rule` registers another AI with a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it. A test runs a second AI in the same contract.
+
+A new AI must have the same structure and size. An offer already needs about 308 of the 400 million instructions Stellar allows in a transaction, so large models don't fit. We made ours by letting a large open model teach a small one. The same scripts could make others, such as "Only pet food". We haven't tried that.
 
 ## How often the AI is right
 
@@ -71,12 +93,13 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 
 ## Limits
 
-- It can't read. A plain page that only says BEER went up in our tests.
+- It looks only at the picture. It can't read, and a plain page that only says BEER went up in our tests. It doesn't open the ad's link.
 - It confuses some drinks. Dark iced coffee in a glass is often refused.
-- An ad stays up for about a week at most, and has no guaranteed time. Someone else can take the space right after a sale by paying the full starting price.
+- An ad stays up for about a week at most. The owner can guarantee up to five days of it.
 - Taking an ad down does not return the payment.
 - One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
-- The rule is fixed in the contract. Another rule needs another AI.
+- Each account can have one ad space.
+- A test account lives in the browser that made it. Clearing the browser's data loses it.
 
 ## Check it
 
@@ -84,10 +107,18 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 cd contract && cargo test
 ```
 
-This walks through the whole page in Chrome or Chromium, with real test transactions. It takes about two minutes:
+These use Chrome or Chromium. The first one opens a space, pastes its code into a website on another address and buys the ad. The second walks through the example.
 
 ```bash
-cd web && npm run build && (npm run preview &) && sleep 3 && CHROME=/path/to/chrome node ../tools/browser.mjs
+cd web && npm run build && (npm run preview &) && sleep 3
+```
+
+```bash
+CHROME=/path/to/chrome node tools/site.browser.mjs
+```
+
+```bash
+CHROME=/path/to/chrome node tools/example.browser.mjs
 ```
 
 To deploy your own copy, run `./tools/deploy.sh testnet`. For a private network instead, start one with Docker, wait about 40 seconds and run `./tools/deploy.sh local`:

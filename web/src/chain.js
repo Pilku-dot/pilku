@@ -1,4 +1,4 @@
-// Talks to the contract with temporary accounts that hold test money.
+// Talks to the contract, with a test account made here or with the Varial wallet.
 import { Keypair, contract, rpc } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import deployment from "./deployment.json" with { type: "json" };
@@ -7,8 +7,6 @@ export const XLM = 10_000_000; // One XLM in its smallest unit.
 // The most we bid to go first, in 0.0000001 XLM. About three offers fit in one ledger, and the
 // network sometimes drops one without telling. Stellar takes a replacement at ten times the bid.
 const BIDS = ["100000", "1000000", "10000000"];
-const PATIENCE = [12000, 12000, 60000];
-export const ANSWERS = ["yes", "no", "unsure"];
 const { contract: contractId, rpc: rpcUrl, passphrase: networkPassphrase, faucet, explorer } = deployment;
 const options = { allowHttp: rpcUrl.startsWith("http://localhost") };
 // Without a limit, one broken connection would leave the page waiting forever.
@@ -17,32 +15,50 @@ const server = new rpc.Server(rpcUrl, { ...options, timeout: 10000 });
 export const contractUrl = explorer && `${explorer}/contract/${contractId}`;
 export const txUrl = (hash) => explorer && `${explorer}/tx/${hash}`;
 
-/** Makes a throwaway account, or finds this tab's earlier one. Never ask a visitor for a key. */
-export async function account(slot) {
+const connect = (signer) => steady(() => contract.Client.from({ ...options, server, contractId, rpcUrl, networkPassphrase, ...signer }));
+
+/** Only reads. Needs no account. */
+export const reader = async () => new Party(null, await connect({}));
+
+async function fund(address) {
+  const reply = await fetch(`${faucet}?addr=${address}`, { signal: AbortSignal.timeout(20000) });
+  if (!reply.ok) throw new Error("The test network couldn’t create an account. Try again in a minute.");
+}
+
+/** Makes a test account, or finds the one saved in this browser. Never ask a visitor for a key. */
+export async function account(slot, storage = sessionStorage) {
   const name = `pilku-${contractId}-${slot}`;
-  const saved = sessionStorage.getItem(name);
+  const saved = storage.getItem(name);
   const keys = saved ? Keypair.fromSecret(saved) : Keypair.random();
   if (!saved) {
-    const reply = await fetch(`${faucet}?addr=${keys.publicKey()}`, { signal: AbortSignal.timeout(20000) });
-    if (!reply.ok) throw new Error("The test network couldn’t create an account. Try again in a minute.");
-    sessionStorage.setItem(name, keys.secret());
+    await fund(keys.publicKey());
+    storage.setItem(name, keys.secret());
   }
-  const client = await steady(() => contract.Client.from({
-    ...options,
-    server,
-    contractId,
-    rpcUrl,
-    networkPassphrase,
-    publicKey: keys.publicKey(),
-    ...contract.basicNodeSigner(keys, networkPassphrase),
-  }));
-  return new Party(keys.publicKey(), client);
+  return new Party(keys.publicKey(), await connect({ publicKey: keys.publicKey(), ...contract.basicNodeSigner(keys, networkPassphrase) }));
+}
+
+/** Connects Varial, Stellar's browser wallet, called Freighter until 2026. It signs, and its key never reaches this page. */
+export async function wallet() {
+  const varial = await import("@stellar/varial-sdk");
+  const checked = (reply) => {
+    if (reply.error) throw new Error(reply.error.message ?? "The wallet didn’t answer.");
+    return reply;
+  };
+  if (!checked(await varial.isConnected()).isConnected) throw new Error("The Varial wallet isn’t installed in this browser. You can use a test account.");
+  const { address } = checked(await varial.requestAccess());
+  if (checked(await varial.getNetworkDetails()).networkPassphrase !== networkPassphrase) throw new Error("Switch Varial to Test Net, then connect again.");
+  await server.getAccountEntry(address).catch(() => fund(address));
+  const signTransaction = async (xdr, given) => checked(await varial.signTransaction(xdr, { ...given, networkPassphrase, address }));
+  const party = new Party(address, await connect({ publicKey: address, signTransaction }));
+  party.bids = BIDS.slice(1, 2); // One bid, so the wallet asks for one signature.
+  return party;
 }
 
 class Party {
   constructor(address, client) {
     this.address = address;
     this.client = client;
+    this.bids = BIDS;
   }
 
   async balance() {
@@ -61,7 +77,7 @@ class Party {
   async send(method, args) {
     const hashes = [];
     let place; // The account's next number. Stellar uses each number once, so a resend can't pay twice.
-    for (const [i, fee] of BIDS.entries()) {
+    for (const [i, fee] of this.bids.entries()) {
       const call = await steady(() => this.client[method](args, { fee })).catch((error) => {
         if (!hashes.length) throw error; // Otherwise keep looking for the one already sent.
       });
@@ -74,7 +90,7 @@ class Party {
         if (status !== "ERROR") hashes.push(Buffer.from(call.signed.hash()).toString("hex"));
         else if (!hashes.length) throw new Error("Stellar didn’t accept this request. Try again.");
       }
-      const done = await arrival(hashes, PATIENCE[i]);
+      const done = await arrival(hashes, i === this.bids.length - 1 ? 60000 : 12000);
       if (done?.status === "SUCCESS") {
         const value = this.client.spec.funcResToNative(method, done.returnValue);
         return { value: value?.unwrap ? value.unwrap() : value, hash: done.txHash };
