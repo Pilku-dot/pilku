@@ -75,6 +75,7 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 - It confuses some drinks. Dark iced coffee in a glass is often refused.
 - An ad stays up for about a week at most, and has no guaranteed time. Someone else can take the space right after a sale by paying the full starting price.
 - Taking an ad down does not return the payment.
+- One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
 - The rule is fixed in the contract. Another rule needs another AI.
 
 ## Check it

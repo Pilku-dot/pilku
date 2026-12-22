@@ -4,6 +4,9 @@ import { Buffer } from "buffer";
 import deployment from "./deployment.json" with { type: "json" };
 
 export const XLM = 10_000_000; // One XLM in its smallest unit.
+// The most we pay to go first, 0.1 XLM. About three offers fit in one ledger, and offers
+// with the lowest fee waited up to 40 seconds in our tests.
+const PRIORITY = "1000000";
 export const ANSWERS = ["yes", "no", "unsure"];
 const { contract: contractId, rpc: rpcUrl, passphrase: networkPassphrase, faucet, explorer } = deployment;
 const options = { allowHttp: rpcUrl.startsWith("http://localhost") };
@@ -53,7 +56,7 @@ class Party {
 
   /** Signs and sends one call. Returns its value and transaction hash. */
   async send(method, args) {
-    const call = await this.client[method](args);
+    const call = await this.client[method](args, { fee: PRIORITY });
     if (call.result?.isErr?.()) throw new Error(call.result.unwrapErr().message);
     const sent = await call.signAndSend();
     const { hash } = sent.sendTransactionResponse;
