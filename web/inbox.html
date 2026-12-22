@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Use as an inbox | Pilku</title>
+    <meta name="description" content="How to use the AI you fine-tuned in Pilku to filter pictures that people send you for a reward." />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Ad spaces</a><a href="./teach.html">Fine-tune our AI</a><a href="./rule.html">Train an AI</a><a href="./inbox.html" aria-current="page">Use as an inbox</a><a class="github" href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a></nav>
+      <button type="button" id="me">Connect</button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>Use as an inbox</h1>
+        <p>Receive pictures instead of ads. You offer a reward, your AI removes the pictures that don’t fit, and you pay the person whose picture you pick.</p>
+      </section>
+
+      <section class="split">
+        <h2>For example</h2>
+        <div class="text">
+          <p>You need a photo of a flower and offer 100 XLM. Ten people send one. Your AI refuses three that aren’t flowers. You pick one of the other seven, and that person gets the 100 XLM.</p>
+          <p>The 100 XLM waits in a contract from the start, so everyone can see it’s there. If you pick nobody, you can take it back, but only after the date you promised.</p>
+        </div>
+      </section>
+
+      <section class="split">
+        <div><h2>Make yours</h2><p class="soft">Pilku doesn’t have a page for this yet. A coding agent can build it for you with our guide.</p></div>
+        <ol class="steps">
+          <li>
+            <h3>Choose the AI that will filter</h3>
+            <div id="connect" class="stack"><p>Connect the account that fine-tuned it.</p><div class="row"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div></div>
+            <div id="chosen" hidden><select id="which" aria-label="Which AI"></select></div>
+            <p id="none" hidden>You haven’t fine-tuned any yet. <a href="./teach.html">Fine-tune our AI</a> with pictures of what you want to receive.</p>
+          </li>
+          <li>
+            <h3>Copy this text</h3>
+            <fieldset>
+              <label><input type="radio" name="where" id="fresh" checked /><span>I want a new inbox</span></label>
+              <label><input type="radio" name="where" id="mine" /><span>I already have a contract and want to add the filter</span></label>
+            </fieldset>
+            <pre class="wrap"><code id="prompt"></code></pre>
+            <div class="row"><button type="button" class="main" id="copy">Copy the text</button><a class="button" href="./inbox-guide.md" target="_blank">Read the guide</a></div>
+          </li>
+          <li><h3>Paste it into your coding agent</h3><p id="place"></p></li>
+        </ol>
+      </section>
+      <div id="message" class="message" aria-live="polite"></div>
+    </main>
+
+    <footer>The example is not audited. The contract sees a small picture, 128 x 128 pixels, and everything on the ledger is public, so you could keep that small picture without paying. The full file is sent outside the contract, after the payment, and that part needs trust. An inbox can promise to wait up to 5 days, because public servers keep pictures for about a week. The AI makes mistakes. Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
+    <script type="module" src="/src/inbox.js"></script>
+  </body>
+</html>
