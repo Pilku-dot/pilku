@@ -52,6 +52,7 @@ button.main:hover:enabled { background: #2d3538; }
 button:disabled { opacity: 0.5; cursor: default; }
 :focus-visible { outline: 3px solid #2476d6 !important; outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.either { align-items: center; }
 
 #result { min-height: 178px; display: grid; gap: 12px; align-content: start; justify-items: start; }
 .busy { display: flex; gap: 12px; align-items: center; }
@@ -154,6 +155,10 @@ iframe { border: 0; }
 .bench + .split { margin-top: 28px; }
 .now { display: grid; gap: 14px; align-content: start; }
 .now .soft { max-width: 50ch; }
+.pick { display: grid; gap: 8px; }
+.pick h3 { font-size: 15px; font-weight: 600; }
+.pick canvas { background: #fff; }
+.field .soft { font-weight: 400; }
 .link { overflow-wrap: anywhere; color: var(--ink); }
 @media (max-width: 860px) {
   .hero, .split { grid-template-columns: minmax(0, 1fr); }

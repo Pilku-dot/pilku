@@ -2,6 +2,9 @@
 // picture is read from that transaction and compared. Uses no library, to keep the frame small.
 import deployment from "./deployment.json" with { type: "json" };
 
+/** What the contract stores for an ad without a website: it wants every address to start like this. */
+export const NO_SITE = "https://";
+
 const AD_BYTES = 128 * 128 * 3;
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 export const toBase64 = (bytes) => btoa(String.fromCharCode(...bytes));

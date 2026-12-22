@@ -1,7 +1,7 @@
 // The ad on someone's website. It asks the ledger which ad is up and reads its picture from the
 // transaction that brought it. Uses no library, so the page it sits on stays fast.
 import deployment from "./deployment.json" with { type: "json" };
-import { addressValue, ask, findPicture, fromBase64, inside, number, numberValue, toBase64 } from "./find.js";
+import { NO_SITE, addressValue, ask, findPicture, fromBase64, inside, number, numberValue, toBase64 } from "./find.js";
 
 const SIDE = 128;
 
@@ -59,9 +59,11 @@ async function show(owner, space) {
   for (let i = 0; i < SIDE * SIDE; i++) image.data.set([pixels[i * 3], pixels[i * 3 + 1], pixels[i * 3 + 2], 255], i * 4);
   canvas.getContext("2d").putImageData(image, 0, 0);
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", `Advertisement that leads to ${ad.link}`);
+  const site = ad.link.startsWith(NO_SITE) && ad.link !== NO_SITE;
+  canvas.setAttribute("aria-label", site ? `Advertisement for ${ad.link}` : "Advertisement");
   place.replaceChildren(canvas);
-  if (ad.link.startsWith("https://")) place.href = ad.link;
+  if (site) place.href = ad.link;
+  else place.removeAttribute("href");
 }
 
 const given = new URLSearchParams(location.search);

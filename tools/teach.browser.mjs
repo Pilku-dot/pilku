@@ -83,23 +83,31 @@ try {
   await says(advertiser, "The owner taught an AI which ads fit this website.");
   await press(advertiser, "Try as a guest");
   await advertiser.locator("#offer:enabled").waitFor(slow);
-  const offer = async (file) => {
+  const offer = async (file, site = "") => {
     await advertiser.locator("#file").setInputFiles(file);
     await advertiser.getByRole("radio", { name: "Your ad" }).waitFor(slow);
-    await advertiser.locator("#link").fill("https://example.com/");
+    await advertiser.locator("#link").fill(site);
     await press(advertiser, "Offer this ad");
     const answer = await advertiser.locator(".verdict h3").textContent(slow);
     await advertiser.locator("#link:enabled").waitFor(slow);
     return answer;
   };
-  assert.equal(await offer(flower("try-5")), "Refused");
+  assert.equal(await offer(flower("try-5"), "https://example.com/"), "Refused");
   assert.equal(await offer(flower("try-3")), "Accepted");
   await picture(advertiser, "teach-advertiser");
+
+  // The ad has no website, so on the owner's page a click does nothing.
+  const frame = await advertiser.context().newPage();
+  await frame.goto(advertiser.url().replace("space.html", "embed.html"));
+  await frame.locator("#ad canvas").waitFor(slow);
+  assert.equal(await frame.locator("#ad").getAttribute("href"), null);
+  await frame.close();
 
   // An answer from the owner is one more lesson.
   assert.equal(await offer(flower("try-2")), "Not sure");
   await owner.reload();
   await says(owner, "Someone offers");
+  await says(owner, "It has no website, so a click does nothing.");
   await picture(owner, "teach-owner");
   await press(owner, "Yes, put it up");
   await says(owner, "The AI learned from your answer.");

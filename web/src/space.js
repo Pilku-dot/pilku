@@ -1,5 +1,6 @@
 import { XLM, contractUrl, reader, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
+import { NO_SITE } from "./find.js";
 import { $, chooser, current, element, failure, held, offer, price, queue, ruleOf, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
 
 const given = new URLSearchParams(location.search);
@@ -14,7 +15,7 @@ function tick() {
   const high = price(space);
   const wait = held(space);
   $("price").textContent = `${high.toFixed(1)} test XLM`;
-  $("falls").textContent = wait ? `when the space is free, in ${span(wait)}` : high > floor ? `falling to ${xlm(floor)} until someone takes it` : "the lowest price";
+  $("falls").textContent = wait ? `That’s the price when the space is free, in ${span(wait)}.` : high > floor ? `The price goes down over time, to ${xlm(floor)} XLM, until someone buys the space.` : "This is the lowest price.";
   $("offer").disabled = busy || wait > 0;
 }
 
@@ -24,12 +25,23 @@ function lock(on) {
   tick();
 }
 
+/** The address of the advertiser's website, or none. People often leave out the https://. */
+function site() {
+  const text = $("link").value.trim();
+  if (!text || text === NO_SITE) return NO_SITE;
+  const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : NO_SITE + text;
+  const { protocol, hostname, href } = URL.canParse(full) ? new URL(full) : {};
+  if (protocol !== "https:" || !hostname.includes(".") || href.length > 200) throw new Error("That website’s address doesn’t work. Write one like https://example.com, or leave it empty.");
+  return href;
+}
+
 async function refresh() {
   space = await look.read("space", { owner, space: number });
   const { name, hold, judge } = space.terms;
   const [{ drawn }, limits] = await Promise.all([current(look, owner, number), judge.tag === "Rule" ? look.read("rule", { rule: judge.values[0] }) : null]);
   $("title").textContent = `Advertise on ${name}`;
-  $("rule").textContent = judge.tag === "Taste" ? "The owner taught an AI which ads fit this website. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides." : limits ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
+  $("rule").textContent = `Buy this space to show your picture on ${name}. `;
+  $("rule").textContent += judge.tag === "Taste" ? "The owner taught an AI which ads fit this website. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides." : limits ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
   $("hold").textContent = hold ? `Your ad stays for at least ${span(Number(hold))}, unless the owner takes it down. After that, someone else can take the space. An ad stays up for about a week at most.` : "Someone else can take the space at any time by paying the price. An ad stays up for about a week at most.";
   $("ad").replaceChildren(drawn);
   $("bench").hidden = false;
@@ -68,10 +80,16 @@ try {
   await refresh();
   const chosen = chooser(await ads, () => $("result").replaceChildren());
   $("offer").onclick = () => {
-    if (!$("link").reportValidity()) return;
     const rule = ruleOf(space);
+    let link;
+    try {
+      if (!chosen()) throw new Error("Choose a picture first.");
+      link = site();
+    } catch (error) {
+      return $("result").replaceChildren(failure(error));
+    }
     act(
-      () => offer(me, owner, number, space, toBytes(chosen().ad), new URL($("link").value).href),
+      () => offer(me, owner, number, space, toBytes(chosen().ad), link),
       rule ? "The contract is looking at the ad" : "Sending your ad to the owner",
       ({ value, score }) => verdict(value, rule, score),
     );

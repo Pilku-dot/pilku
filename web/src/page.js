@@ -3,7 +3,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import "./style.css";
 import { XLM, toBytes } from "./chain.js";
 import { $, element, failure, problem, soft } from "./dom.js";
-import { findPicture } from "./find.js";
+import { NO_SITE, findPicture } from "./find.js";
 
 export { $, element, failure, problem, soft };
 
@@ -53,20 +53,22 @@ export async function samples() {
 
 /** Lets the visitor choose an ad. Calls `change` with the chosen one. */
 export function chooser(ads, change) {
-  let chosen = ads[0];
+  const apart = $("samples"); // Some pages keep the samples apart, and choose none of them.
+  let chosen = apart ? undefined : ads[0];
   const pick = (one) => {
     chosen = one;
     draw();
     change(one);
   };
   const draw = () => {
-    const cards = ads.map((one) => {
+    const card = (one) => {
       const card = element("button", { type: "button", onclick: () => pick(one) }, picture(one.ad, ""), one.name);
       card.setAttribute("role", "radio");
       card.setAttribute("aria-checked", one === chosen);
       return card;
-    });
-    $("ads").replaceChildren(...cards, element("button", { type: "button", className: "own", onclick: () => $("file").click() }, element("span", {}, "+"), "Your own"));
+    };
+    apart?.replaceChildren(...ads.filter(({ own }) => !own).map(card));
+    $("ads").replaceChildren(...ads.filter(({ own }) => own || !apart).map(card), element("button", { type: "button", className: "own", onclick: () => $("file").click() }, element("span", {}, "+"), "Your own"));
   };
   $("file").onchange = async ({ target }) => {
     const [file] = target.files;
@@ -147,8 +149,8 @@ export function waitingCard({ ad }, text, ...buttons) {
 export function question(one, answer) {
   const yes = element("button", { type: "button", className: "main yes", hidden: !one.ad, onclick: () => answer(true) }, "Yes, put it up");
   const no = element("button", { type: "button", onclick: () => answer(false) }, "No, send the money back");
-  const link = element("span", { className: "link" }, one.link);
-  const text = [element("p", {}, `Someone offers ${xlm(one.paid)} XLM for this ad. Put it up?`), element("p", { className: "soft" }, "Leads to ", link), element("p", { className: "soft early", hidden: true })];
+  const site = one.link === NO_SITE ? ["It has no website, so a click does nothing."] : ["A click opens ", element("span", { className: "link" }, one.link)];
+  const text = [element("p", {}, `Someone offers ${xlm(one.paid)} XLM for this ad. Put it up?`), element("p", { className: "soft" }, ...site), element("p", { className: "soft early", hidden: true })];
   return waitingCard(one, text, yes, no);
 }
 

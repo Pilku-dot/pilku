@@ -24,7 +24,7 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
      width="256" height="284" style="border:0" title="Advertisement"></iframe>
    ```
 
-3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, a link and the payment.
+3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, the address of their website if they have one, and the payment.
 
 ## Fine-tune the AI
 
@@ -112,7 +112,7 @@ The contract doesn't store the picture, because storage is what costs most on St
 All websites share one contract. A space belongs to the account that opened it, and payments go from the advertiser to that account in the same transaction. Only ads that wait leave money in the contract.
 
 - `open` creates a space for the caller and returns its number. `change` changes its terms, and an ad that is up keeps its guaranteed time.
-- `offer` sends an ad, its link and a payment that covers the price. The change comes back in the same transaction.
+- `offer` sends an ad, its link and a payment that covers the price. For an ad without a website, the link is only `https://`. The change comes back in the same transaction.
 - `accept` and `decline` are the owner's answers to an ad that waits. A yes brings the picture again, so it can be read for one more week, and the contract checks that it's the same one.
 - `withdraw` lets an advertiser stop waiting and take the payment back at any time.
 - `look` returns the AI's answer without selling anything.

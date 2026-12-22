@@ -60,12 +60,21 @@ try {
     await advertiser.locator(".verdict h3", { hasText: answer }).waitFor(slow);
     await advertiser.waitForFunction(() => !document.querySelector("#link").disabled, null, slow);
   };
-  await offer("Beer", "https://example.com/beer", "Refused");
-  await offer("Iced coffee", "https://example.com/coffee", "Not sure");
+  await press(advertiser, "Offer this ad");
+  await says(advertiser, "Choose a picture first.");
+  await advertiser.getByRole("radio", { name: "Beer" }).click();
+  for (const bad of ["http://example.com", "javascript:alert(1)", "hello"]) {
+    await advertiser.locator("#link").fill(bad);
+    await press(advertiser, "Offer this ad");
+    await says(advertiser, "That website’s address doesn’t work.");
+    await advertiser.getByRole("radio", { name: "Beer" }).click(); // Takes the message away.
+  }
+  await offer("Beer", "", "Refused");
+  await offer("Iced coffee", "", "Not sure");
   await picture(advertiser, "advertiser-waits");
   await press(advertiser, "Take my money back");
   await says(advertiser, "came back to you");
-  await offer("Iced coffee", "https://example.com/coffee", "Not sure");
+  await offer("Iced coffee", "example.com/coffee", "Not sure");
   await offer("Lemonade", "https://example.com/lemonade", "Accepted");
   await picture(advertiser, "advertiser-accepted");
   assert.ok(await advertiser.locator("#offer").isDisabled(), "the ad has guaranteed time");

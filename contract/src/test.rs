@@ -388,6 +388,7 @@ fn an_ad_brings_its_link() {
     }
     let long = "https://".to_owned() + &"a".repeat(193);
     assert_eq!(w.try_offer(50, &ad, &long), Err(Error::BadLink));
+    assert_eq!(w.try_offer(50, &ad, "https://"), Ok(Answer::Yes)); // The pages use it for "no website".
     assert_eq!(w.try_offer(50, &ad, &long[..200]), Ok(Answer::Yes));
     w.offer(50, COFFEE);
     let link = String::from_str(&w.env, LINK);
