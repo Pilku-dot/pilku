@@ -220,6 +220,7 @@ fieldset #aiChoice select { width: 100%; max-width: 360px; margin: 0; min-height
 }
 
 .help { position: relative; width: 100%; padding: 20px 60px 20px 20px; background: var(--paper); border: 1.5px solid var(--line); border-radius: 4px; }
+button.quiet { min-height: 0; padding: 6px 0; border: 0; background: none; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 #close { position: absolute; top: 10px; right: 10px; width: 40px; min-height: 40px; padding: 0; font-size: 1.5rem; line-height: 1; }
 .help { display: grid; gap: 22px; justify-items: start; }
 .help[hidden] { display: none; }

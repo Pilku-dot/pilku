@@ -96,6 +96,25 @@ $("close").onclick = $("mine").onclick = () => {
   help(false);
   $("name").focus();
 };
+/** For someone without pictures of their own, puts the example's in the form. The name stays theirs to choose. */
+let sample;
+$("sample").onclick = async () => {
+  $("sample").disabled = true;
+  try {
+    const read = async ({ src }) => pixels(await (await fetch(src)).blob());
+    sample ??= await Promise.all(Object.keys(SIDES).map(async (side) => [side, await Promise.all([...$(`example-${side}`).children].map(read))]));
+    for (const [side, ads] of sample) shown[side].push(...ads.filter((ad) => !shown[side].includes(ad)).slice(0, MOST - shown[side].length));
+    help(false);
+    say(soft("These are the example’s pictures. Write a name, then fine-tune."));
+    draw();
+    $("name").focus();
+  } catch (error) {
+    help(false);
+    say(failure(error));
+  } finally {
+    $("sample").disabled = false;
+  }
+};
 $("name").oninput = draw;
 $("files").onchange = async ({ target }) => {
   const files = [...target.files];

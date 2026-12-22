@@ -30,15 +30,17 @@ try {
   await picture(owner, "teach-how");
   assert.ok(!(await owner.locator("#teach").isVisible()));
   await press(owner, "Make my own");
-  await owner.locator("#name").fill("Flowers");
+  assert.equal(await owner.locator("#form canvas").count(), 0, "the form starts empty");
   const teach = owner.getByRole("button", { name: "Fine-tune", exact: true });
-  const add = async (page, side, count) => {
-    await page.locator(`#${side} .own`).click();
-    await page.locator("#files").setInputFiles(Array.from({ length: count }, (_, i) => flower(`${side}-${i + 1}`)));
-    await page.locator(`#${side} canvas`).nth(count - 1).waitFor(slow);
-  };
-  await add(owner, "fits", 10);
-  await add(owner, "other", 10);
+  // Someone without pictures can use the example's. Asking twice doesn't repeat them.
+  for (let i = 0; i < 2; i++) {
+    await press(owner, "How to use");
+    await press(owner, "Just testing? Use these pictures");
+    await owner.locator("#other canvas").nth(9).waitFor(slow);
+  }
+  assert.equal(await owner.locator("#form canvas").count(), 20);
+  assert.equal(await owner.locator("#name").inputValue(), "");
+  await owner.locator("#name").fill("Flowers");
   assert.ok(await teach.isDisabled(), "there is no account yet");
   await press(owner, "Try as a guest");
   await owner.locator("#connect").waitFor({ ...slow, state: "hidden" });
