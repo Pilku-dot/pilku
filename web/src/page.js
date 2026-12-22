@@ -8,7 +8,7 @@ export const AD_BYTES = SIDE * SIDE * 3;
 export const NO_ALCOHOL = 1; // The number of the first rule. See tools/deploy.sh.
 export const $ = (id) => document.getElementById(id);
 export const xlm = (n) => n.toLocaleString("en", { maximumFractionDigits: 1 });
-export const problem = ({ message }) => (/fetch|timeout|network error|account not found|retry later|undefined or null/i.test(message) ? "Couldn’t reach the test network. Check your connection and try again." : message);
+export const problem = ({ message }) => (/fetch|timeout|network error|account not found|retry later|undefined or null/i.test(message) ? "The test network didn’t answer. It may be busy. Try again in a minute." : message);
 
 export function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);

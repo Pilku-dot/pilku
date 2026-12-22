@@ -9,8 +9,9 @@ export const XLM = 10_000_000; // One XLM in its smallest unit.
 const BIDS = ["100000", "1000000", "10000000"];
 const { contract: contractId, rpc: rpcUrl, passphrase: networkPassphrase, faucet, explorer } = deployment;
 const options = { allowHttp: rpcUrl.startsWith("http://localhost") };
-// Without a limit, one broken connection would leave the page waiting forever.
-const server = new rpc.Server(rpcUrl, { ...options, timeout: 10000 });
+// Without a limit, one broken connection would leave the page waiting forever. On busy days the
+// public server needs up to 15 seconds to run the AI.
+const server = new rpc.Server(rpcUrl, { ...options, timeout: 16000 });
 
 export const contractUrl = explorer && `${explorer}/contract/${contractId}`;
 export const txUrl = (hash) => explorer && `${explorer}/tx/${hash}`;
@@ -134,13 +135,13 @@ const ruleKeys = (rule) => [stored("Rule", rule), ...[0, 1, 2].map((part) => sto
  * Asks again if the connection fails or the server is too busy. Only for requests that change
  * nothing. A no from the contract is an answer, not a failure, so it doesn't come through here.
  */
-async function steady(ask, tries = 3) {
+async function steady(ask, tries = 4, pause = 1000) {
   try {
     return await ask();
   } catch (error) {
     if (tries === 1) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return steady(ask, tries - 1);
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    return steady(ask, tries - 1, pause * 2);
   }
 }
 
