@@ -9,24 +9,30 @@
 //!    takes it back.
 //!
 //! All websites share this contract, and share each AI. A new rule is new data, not new code.
+//! An owner can also teach a rule of their own with a few examples: the contract keeps what
+//! that owner taught, and learns more each time they answer an ad that waits.
 #![no_std]
 
 mod model;
+mod taste;
 #[cfg(test)]
 mod test;
 
-use model::{score, AD_BYTES, MODEL_BYTES, PART, PARTS};
+use model::{score, seen, AD_BYTES, LAST, MODEL_BYTES, PART, PARTS};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Bytes,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, vec, Address, Bytes,
     BytesN, Env, String, Vec,
 };
+use taste::{Lesson, Taste};
 
 /// Storage is rented by the ledger. One day, at one ledger every 5 seconds.
 const DAY: u32 = 17_280;
 const KEEP: u32 = 30 * DAY;
-/// Pictures use cheaper storage that the ledger deletes when the time ends.
+/// An ad uses cheaper storage that the ledger deletes when the time ends. Its picture is not
+/// stored: it stays in the transaction that brought it, and public servers keep transactions
+/// for about as long as this.
 const KEEP_AD: u32 = 7 * DAY;
-/// The longest time an ad can be guaranteed, in seconds. Shorter than its picture is kept.
+/// The longest time an ad can be guaranteed, in seconds. Shorter than KEEP_AD.
 const LONGEST_HOLD: u64 = 5 * 24 * 60 * 60;
 const LONGEST_NAME: u32 = 60;
 const LONGEST_LINK: usize = 200;
@@ -47,8 +53,8 @@ pub enum Error {
     TooLow = 5,
     /// This ad is not waiting for an answer.
     NotWaiting = 6,
-    /// This ad waited for more than a week, so its picture is gone. The payment can go back.
-    Expired = 7,
+    /// This is not the picture that was offered.
+    OtherPicture = 7,
     /// There is no such rule, or its AI is not complete.
     NoRule = 8,
     /// The current ad still has guaranteed time.
@@ -93,6 +99,8 @@ pub struct Terms {
     pub hold: u64,
     /// The rule's number. 0 means the owner decides on every ad.
     pub rule: u32,
+    /// The rule's AI only describes the ad, and what the owner taught decides.
+    pub taught: bool,
 }
 
 #[contracttype]
@@ -107,12 +115,28 @@ pub struct Space {
     pub count: u32,
 }
 
+/// The ad that is up. To see it, find this contract's event for the owner in `ledger`, read the
+/// picture in that transaction, and compare it with `picture`.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ad {
+    /// SHA-256 of the picture.
+    pub picture: BytesN<32>,
+    pub ledger: u32,
+    pub link: String,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Waiting {
+    pub ad: Ad,
     pub buyer: Address,
     pub paid: i128,
-    pub link: String,
+    /// The rule that looked at it.
+    pub rule: u32,
+    /// In a space that is taught, what the AI noticed, so the owner's answer becomes a
+    /// lesson. Empty in other spaces.
+    pub seen: Bytes,
 }
 
 #[contracttype]
@@ -121,11 +145,10 @@ enum Key {
     Rules,
     Rule(u32),
     Model(u32, u32),
+    Taste(Address, u32),
     Space(Address),
     Ad(Address),
-    Link(Address),
     Waiting(Address, u32),
-    WaitingAd(Address, u32),
 }
 
 #[contractevent]
@@ -188,25 +211,52 @@ impl Pilku {
 
     /// What a rule's AI says about an ad. Free to ask, because it changes nothing.
     pub fn look(env: Env, rule: u32, ad: Bytes) -> Result<(Answer, i32), Error> {
-        if ad.len() != AD_BYTES as u32 {
-            return Err(Error::BadAd);
-        }
         let Rule { low, high, .. } = Self::rule(env.clone(), rule)?;
-        let mut model = [0u8; MODEL_BYTES];
-        for (i, part) in model.chunks_mut(PART).enumerate() {
-            let key = Key::Model(rule, i as u32);
-            let stored: Option<Bytes> = env.storage().persistent().get(&key);
-            stored.ok_or(Error::NoRule)?.copy_into_slice(part);
-        }
-        let mut pixels = [0u8; AD_BYTES];
-        ad.copy_into_slice(&mut pixels);
-        let score = score(&model, &pixels);
+        let score = run(&env, rule, &ad, score)?;
         let answer = match score {
             s if s < low => Answer::Yes,
             s if s < high => Answer::NotSure,
             _ => Answer::No,
         };
         Ok((answer, score))
+    }
+
+    // ---------- What an owner taught ----------
+
+    /// What a rule's AI notices in a picture, in 192 numbers. Free to ask.
+    pub fn see(env: Env, rule: u32, picture: Bytes) -> Result<BytesN<{ LAST }>, Error> {
+        Ok(BytesN::from_array(&env, &run(&env, rule, &picture, seen)?))
+    }
+
+    /// The owner teaches with examples. Only what `see` returned for each picture is sent, so
+    /// one transaction holds many and the pictures stay out of the ledger.
+    pub fn teach(env: Env, owner: Address, rule: u32, lessons: Vec<Lesson>) -> Result<(), Error> {
+        owner.require_auth();
+        Self::rule(env.clone(), rule)?;
+        learn(&env, owner, rule, lessons);
+        Ok(())
+    }
+
+    /// The owner starts again from nothing.
+    pub fn unteach(env: Env, owner: Address, rule: u32) {
+        owner.require_auth();
+        env.storage().persistent().remove(&Key::Taste(owner, rule));
+    }
+
+    pub fn taste(env: Env, owner: Address, rule: u32) -> Taste {
+        let found = env.storage().persistent().get(&Key::Taste(owner, rule));
+        found.unwrap_or_else(|| Taste::new(&env))
+    }
+
+    /// Would this owner accept this picture? Any contract may ask. Changes nothing.
+    pub fn ask(
+        env: Env,
+        owner: Address,
+        rule: u32,
+        picture: Bytes,
+    ) -> Result<(Answer, i32), Error> {
+        let seen = run(&env, rule, &picture, seen)?;
+        Ok(Self::taste(env, owner, rule).judge(&seen))
     }
 
     // ---------- The owner ----------
@@ -221,9 +271,7 @@ impl Pilku {
         if !named || !priced || !sized || terms.fall == 0 {
             return Err(Error::BadTerms);
         }
-        if terms.rule != 0 {
-            Self::rule(env.clone(), terms.rule)?;
-        }
+        check_rule(&env, terms.rule, terms.taught)?;
         let key = Key::Space(owner);
         let old: Option<Space> = env.storage().persistent().get(&key);
         let now = env.ledger().timestamp();
@@ -244,32 +292,41 @@ impl Pilku {
         Ok(())
     }
 
-    /// Changes only the rule. 0 means the owner decides on every ad.
-    pub fn set_rule(env: Env, owner: Address, rule: u32) -> Result<(), Error> {
+    /// Changes only who decides. See `Terms`.
+    pub fn set_rule(env: Env, owner: Address, rule: u32, taught: bool) -> Result<(), Error> {
         owner.require_auth();
         let mut space = Self::space(env.clone(), owner.clone())?;
-        if rule != 0 {
-            Self::rule(env.clone(), rule)?;
-        }
+        check_rule(&env, rule, taught)?;
         space.terms.rule = rule;
+        space.terms.taught = taught;
         put(&env, &Key::Space(owner), &space);
         Ok(())
     }
 
-    /// The owner answers an ad that waits. Yes works as soon as the current ad's guaranteed
-    /// time ends, also if the price is higher by then: it's the owner's choice.
-    pub fn answer(env: Env, owner: Address, number: u32, yes: bool) -> Result<(), Error> {
+    /// The owner says yes to an ad that waits. Works as soon as the current ad's guaranteed
+    /// time ends, also if the price is higher by then: it's the owner's choice. The picture
+    /// comes again, so it can be read for a week from now. In a space that is taught, the
+    /// answer is one more lesson.
+    pub fn accept(env: Env, owner: Address, number: u32, picture: Bytes) -> Result<(), Error> {
         owner.require_auth();
         let mut space = Self::space(env.clone(), owner.clone())?;
-        let waiting = Self::waiting(env.clone(), owner.clone(), number)?;
-        if yes {
-            free_price(&env, &space)?;
-            let ad = Self::waiting_ad(env.clone(), owner.clone(), number).ok_or(Error::Expired)?;
-            show(&env, &owner, &mut space, &waiting, &ad);
-        } else {
-            pay(&env, &waiting.buyer, waiting.paid);
+        let mut waiting = Self::waiting(env.clone(), owner.clone(), number)?;
+        free_price(&env, &space)?;
+        if env.crypto().sha256(&picture).to_bytes() != waiting.ad.picture {
+            return Err(Error::OtherPicture);
         }
-        forget(&env, owner, number);
+        waiting.ad.ledger = env.ledger().sequence();
+        show(&env, &owner, &mut space, &waiting);
+        end(&env, owner, number, waiting, Some(true));
+        Ok(())
+    }
+
+    /// The owner says no, and the payment goes back.
+    pub fn decline(env: Env, owner: Address, number: u32) -> Result<(), Error> {
+        owner.require_auth();
+        let waiting = Self::waiting(env.clone(), owner.clone(), number)?;
+        pay(&env, &waiting.buyer, waiting.paid);
+        end(&env, owner, number, waiting, Some(false));
         Ok(())
     }
 
@@ -280,8 +337,7 @@ impl Pilku {
         space.shown = None;
         space.since = space.since.min(env.ledger().timestamp());
         put(&env, &Key::Space(owner.clone()), &space);
-        env.storage().temporary().remove(&Key::Ad(owner.clone()));
-        env.storage().temporary().remove(&Key::Link(owner));
+        env.storage().temporary().remove(&Key::Ad(owner));
         Ok(())
     }
 
@@ -304,9 +360,19 @@ impl Pilku {
             return Err(Error::TooLow);
         }
         check_link(&link)?;
+        let mut noticed = Bytes::new(&env);
         let answer = match space.terms.rule {
             0 if ad.len() != AD_BYTES as u32 => return Err(Error::BadAd),
             0 => Answer::NotSure,
+            rule if space.terms.taught => {
+                let seen = run(&env, rule, &ad, seen)?;
+                noticed = Bytes::from_array(&env, &seen);
+                let key = Key::Taste(owner.clone(), rule);
+                if env.storage().persistent().has(&key) {
+                    keep(&env, &key);
+                }
+                Self::taste(env.clone(), owner.clone(), rule).judge(&seen).0
+            }
             rule => Self::look(env.clone(), rule, ad.clone())?.0,
         };
         let mut number = 0;
@@ -316,17 +382,22 @@ impl Pilku {
                 pay(&env, &buyer, payment - price);
             }
             let deal = Waiting {
+                ad: Ad {
+                    picture: env.crypto().sha256(&ad).to_bytes(),
+                    ledger: env.ledger().sequence(),
+                    link,
+                },
                 buyer: buyer.clone(),
                 paid: price,
-                link,
+                rule: space.terms.rule,
+                seen: noticed,
             };
             if answer == Answer::Yes {
-                show(&env, &owner, &mut space, &deal, &ad);
+                show(&env, &owner, &mut space, &deal);
             } else {
                 space.count += 1;
                 number = space.count;
                 put(&env, &Key::Waiting(owner.clone(), number), &deal);
-                put_ad(&env, &Key::WaitingAd(owner.clone(), number), &ad);
                 put(&env, &Key::Space(owner.clone()), &space);
             }
         }
@@ -345,7 +416,7 @@ impl Pilku {
         let waiting = Self::waiting(env.clone(), owner.clone(), number)?;
         waiting.buyer.require_auth();
         pay(&env, &waiting.buyer, waiting.paid);
-        forget(&env, owner, number);
+        end(&env, owner, number, waiting, None);
         Ok(())
     }
 
@@ -360,25 +431,52 @@ impl Pilku {
         Ok(price(&env, &Self::space(env.clone(), owner)?))
     }
 
-    /// The exact pixels that are up now. An ad stays up for about a week at most.
-    pub fn ad(env: Env, owner: Address) -> Option<Bytes> {
+    /// The ad that is up now. It stays up for about a week at most.
+    pub fn ad(env: Env, owner: Address) -> Option<Ad> {
         env.storage().temporary().get(&Key::Ad(owner))
-    }
-
-    /// Where the current ad leads.
-    pub fn link(env: Env, owner: Address) -> Option<String> {
-        env.storage().temporary().get(&Key::Link(owner))
     }
 
     pub fn waiting(env: Env, owner: Address, number: u32) -> Result<Waiting, Error> {
         let found = env.storage().persistent().get(&Key::Waiting(owner, number));
         found.ok_or(Error::NotWaiting)
     }
+}
 
-    pub fn waiting_ad(env: Env, owner: Address, number: u32) -> Option<Bytes> {
-        env.storage()
-            .temporary()
-            .get(&Key::WaitingAd(owner, number))
+/// Runs a rule's AI on a picture.
+fn run<T>(
+    env: &Env,
+    rule: u32,
+    picture: &Bytes,
+    ai: fn(&[u8; MODEL_BYTES], &[u8; AD_BYTES]) -> T,
+) -> Result<T, Error> {
+    if picture.len() != AD_BYTES as u32 {
+        return Err(Error::BadAd);
+    }
+    let mut model = [0u8; MODEL_BYTES];
+    for (i, part) in model.chunks_mut(PART).enumerate() {
+        let key = Key::Model(rule, i as u32);
+        let stored: Option<Bytes> = env.storage().persistent().get(&key);
+        stored.ok_or(Error::NoRule)?.copy_into_slice(part);
+    }
+    let mut pixels = [0u8; AD_BYTES];
+    picture.copy_into_slice(&mut pixels);
+    Ok(ai(&model, &pixels))
+}
+
+fn learn(env: &Env, owner: Address, rule: u32, lessons: Vec<Lesson>) {
+    let mut taste = Pilku::taste(env.clone(), owner.clone(), rule);
+    for lesson in lessons {
+        taste.learn(env, &lesson);
+    }
+    put(env, &Key::Taste(owner, rule), &taste);
+}
+
+/// A rule must exist, and only an AI can be taught.
+fn check_rule(env: &Env, rule: u32, taught: bool) -> Result<(), Error> {
+    match rule {
+        0 if taught => Err(Error::NoRule),
+        0 => Ok(()),
+        rule => Pilku::rule(env.clone(), rule).map(|_| ()),
     }
 }
 
@@ -414,12 +512,15 @@ fn check_link(link: &String) -> Result<(), Error> {
 
 /// Pays the owner from this contract and puts the ad up. The price starts from the top when
 /// the guaranteed time ends.
-fn show(env: &Env, owner: &Address, space: &mut Space, deal: &Waiting, ad: &Bytes) {
+fn show(env: &Env, owner: &Address, space: &mut Space, deal: &Waiting) {
     pay(env, owner, deal.paid);
     space.shown = Some(deal.buyer.clone());
     space.since = env.ledger().timestamp() + space.terms.hold;
-    put_ad(env, &Key::Ad(owner.clone()), ad);
-    put_ad(env, &Key::Link(owner.clone()), &deal.link);
+    let key = Key::Ad(owner.clone());
+    env.storage().temporary().set(&key, &deal.ad);
+    env.storage()
+        .temporary()
+        .extend_ttl(&key, KEEP_AD - DAY, KEEP_AD);
     put(env, &Key::Space(owner.clone()), &*space);
     Shown {
         owner: owner.clone(),
@@ -429,13 +530,14 @@ fn show(env: &Env, owner: &Address, space: &mut Space, deal: &Waiting, ad: &Byte
     .publish(env);
 }
 
-fn forget(env: &Env, owner: Address, number: u32) {
-    let (deal, ad) = (
-        Key::Waiting(owner.clone(), number),
-        Key::WaitingAd(owner, number),
-    );
-    env.storage().persistent().remove(&deal);
-    env.storage().temporary().remove(&ad);
+/// An ad stops waiting. In a space that is taught, the owner's answer becomes a lesson.
+fn end(env: &Env, owner: Address, number: u32, waiting: Waiting, answer: Option<bool>) {
+    let key = Key::Waiting(owner.clone(), number);
+    env.storage().persistent().remove(&key);
+    if let (Some(fits), Ok(seen)) = (answer, waiting.seen.try_into()) {
+        let lesson = Lesson { seen, fits };
+        learn(env, owner, waiting.rule, vec![env, lesson]);
+    }
 }
 
 fn money(env: &Env) -> token::TokenClient<'_> {
@@ -449,15 +551,12 @@ fn pay(env: &Env, to: &Address, amount: i128) {
 
 fn put<V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &Key, value: &V) {
     env.storage().persistent().set(key, value);
-    // Renews at most once a day. Renewing on every call would make the cost depend on the
-    // exact ledger, and Stellar rejects a call that costs more than its simulation did.
-    env.storage().persistent().extend_ttl(key, KEEP - DAY, KEEP);
-    env.storage().instance().extend_ttl(KEEP - DAY, KEEP);
+    keep(env, key);
 }
 
-fn put_ad<V: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &Key, value: &V) {
-    env.storage().temporary().set(key, value);
-    env.storage()
-        .temporary()
-        .extend_ttl(key, KEEP_AD - DAY, KEEP_AD);
+fn keep(env: &Env, key: &Key) {
+    // Renews at most once a day. Renewing on every call would make the cost depend on the
+    // exact ledger, and Stellar rejects a call that costs more than its simulation did. The
+    // contract's code isn't renewed here, because it's large and the caller would pay for it.
+    env.storage().persistent().extend_ttl(key, KEEP - DAY, KEEP);
 }

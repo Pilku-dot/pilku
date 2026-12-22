@@ -1,5 +1,6 @@
-//! The structure of every AI here, in whole numbers. A 128 x 128 color ad goes in, one score
-//! comes out. What the score means depends on the numbers the AI learned, which are data.
+//! The structure of every AI here, in whole numbers. A 128 x 128 color ad goes in. The AI
+//! describes it in 192 numbers, and its last layer turns them into one score. What they mean
+//! depends on the numbers the AI learned, which are data.
 //! See tools/training.
 
 /// One stored item holds at most 64 KB, so the learned numbers arrive in parts.
@@ -24,7 +25,7 @@ pub const STEPS: [(usize, usize, usize); 9] = [
     (192, 192, 1),
 ];
 const FIRST: usize = 16;
-const LAST: usize = 192;
+pub const LAST: usize = 192;
 const fn size() -> usize {
     let (mut n, mut i) = (FIRST * (8 + 27) + 4 + LAST, 0);
     while i < STEPS.len() {
@@ -37,7 +38,23 @@ pub const MODEL_BYTES: usize = size();
 const SHIFT: u32 = 24;
 const ROOM: usize = 32 * 32 * 32;
 
+/// One score, from the last layer.
 pub fn score(model: &[u8; MODEL_BYTES], ad: &[u8; AD_BYTES]) -> i32 {
+    let last = &model[MODEL_BYTES - LAST - 4..];
+    let mut sum = i64::from(int(last));
+    for (seen, &w) in describe(model, ad).into_iter().zip(&last[4..]) {
+        sum += i64::from(seen) * i64::from(w as i8);
+    }
+    sum as i32
+}
+
+/// What the AI noticed, before its last layer, in one byte each. The square root keeps a few
+/// large numbers from hiding the rest.
+pub fn seen(model: &[u8; MODEL_BYTES], ad: &[u8; AD_BYTES]) -> [u8; LAST] {
+    describe(model, ad).map(|n| (n * 64).isqrt().min(255) as u8)
+}
+
+fn describe(model: &[u8; MODEL_BYTES], ad: &[u8; AD_BYTES]) -> [u32; LAST] {
     // Four pixels become one, so the contract sees the same ad the page shows.
     let mut small = [0i32; (SIDE + 1) * (SIDE + 1) * 3];
     let wide = SIDE + 1;
@@ -151,15 +168,13 @@ pub fn score(model: &[u8; MODEL_BYTES], ad: &[u8; AD_BYTES]) -> i32 {
         side = out;
     }
 
-    let mut sum = i64::from(int(&model[at..]));
-    for (c, &w) in model[at + 4..].iter().enumerate() {
-        let mut seen = 0;
-        for i in 0..side * side {
-            seen += i64::from(values[i * LAST + c]);
+    let mut found = [0u32; LAST];
+    for place in values[..side * side * LAST].chunks_exact(LAST) {
+        for (sum, &value) in found.iter_mut().zip(place) {
+            *sum += u32::from(value);
         }
-        sum += seen * i64::from(w as i8);
     }
-    sum as i32
+    found
 }
 
 #[inline(always)]

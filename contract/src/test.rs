@@ -46,6 +46,7 @@ fn terms(env: &Env, rule: u32) -> Terms {
         fall: 400,
         hold: 0,
         rule,
+        taught: false,
     }
 }
 
@@ -91,6 +92,12 @@ impl World {
     fn holds(&self) -> [i128; 3] {
         [&self.buyer, &self.pilku.address, &self.owner].map(|a| self.money.balance(a))
     }
+    fn shows(&self, ad: &[u8]) -> bool {
+        self.pilku.ad(&self.owner).map(|up| up.picture) == Some(self.fingerprint(ad))
+    }
+    fn fingerprint(&self, ad: &[u8]) -> BytesN<32> {
+        self.env.crypto().sha256(&self.bytes(ad)).to_bytes()
+    }
     fn wait(&self, seconds: u64) {
         self.env
             .ledger()
@@ -104,7 +111,7 @@ fn lemonade_goes_up_and_the_owner_is_paid() {
     w.wait(100);
     assert_eq!(w.offer(50, LEMONADE), Answer::Yes);
     assert_eq!(w.holds(), [960, 0, 40]);
-    assert_eq!(w.pilku.ad(&w.owner), Some(w.bytes(LEMONADE)));
+    assert!(w.shows(LEMONADE));
     assert_eq!(w.pilku.space(&w.owner).shown, Some(w.buyer.clone()));
     assert_eq!(w.pilku.price(&w.owner), 50);
 }
@@ -124,12 +131,13 @@ fn not_sure_wins_nothing_until_the_owner_says_yes() {
     assert_eq!(w.offer(60, COFFEE), Answer::NotSure);
     assert_eq!(w.holds(), [950, 50, 0]);
     assert_eq!(w.pilku.ad(&w.owner), None);
-    assert_eq!(w.pilku.waiting_ad(&w.owner, &1), Some(w.bytes(COFFEE)));
-    w.pilku.answer(&w.owner, &1, &true);
+    let ad = w.pilku.waiting(&w.owner, &1).ad;
+    assert_eq!(ad.picture, w.fingerprint(COFFEE));
+    w.pilku.accept(&w.owner, &1, &w.bytes(COFFEE));
     assert_eq!(w.holds(), [950, 0, 50]);
-    assert_eq!(w.pilku.ad(&w.owner), Some(w.bytes(COFFEE)));
+    assert!(w.shows(COFFEE));
     assert_eq!(
-        w.pilku.try_answer(&w.owner, &1, &true),
+        w.pilku.try_accept(&w.owner, &1, &w.bytes(COFFEE)),
         Err(Ok(Error::NotWaiting))
     );
 }
@@ -140,10 +148,10 @@ fn the_payment_returns_if_the_owner_says_no_or_the_advertiser_leaves() {
     w.offer(50, COFFEE);
     w.offer(50, COFFEE);
     assert_eq!(w.holds(), [900, 100, 0]);
-    w.pilku.answer(&w.owner, &1, &false);
+    w.pilku.decline(&w.owner, &1);
     w.pilku.withdraw(&w.owner, &2);
     assert_eq!(w.holds(), [1_000, 0, 0]);
-    assert_eq!(w.pilku.waiting_ad(&w.owner, &1), None);
+    assert!(w.pilku.try_waiting(&w.owner, &1).is_err());
     assert_eq!(
         w.pilku.try_withdraw(&w.owner, &2),
         Err(Ok(Error::NotWaiting))
@@ -157,8 +165,8 @@ fn the_owner_can_accept_a_payment_below_the_price() {
     w.offer(50, COFFEE);
     assert_eq!(w.offer(50, LEMONADE), Answer::Yes);
     assert_eq!(w.pilku.price(&w.owner), 50);
-    w.pilku.answer(&w.owner, &1, &true);
-    assert_eq!(w.pilku.ad(&w.owner), Some(w.bytes(COFFEE)));
+    w.pilku.accept(&w.owner, &1, &w.bytes(COFFEE));
+    assert!(w.shows(COFFEE));
     assert_eq!(w.holds(), [960, 0, 40]);
 }
 
@@ -167,7 +175,7 @@ fn without_ai_the_owner_decides_on_every_ad() {
     let w = world(false);
     assert_eq!(w.offer(50, LEMONADE), Answer::NotSure);
     assert_eq!(w.offer(50, BEER), Answer::NotSure);
-    w.pilku.set_rule(&w.owner, &1);
+    w.pilku.set_rule(&w.owner, &1, &false);
     assert_eq!(w.offer(50, BEER), Answer::No);
 }
 
@@ -249,7 +257,7 @@ fn wrong_input_is_rejected() {
     ] {
         assert_eq!(w.pilku.try_open(&other, &bad), Err(Ok(Error::BadTerms)));
     }
-    w.pilku.set_rule(&w.owner, &0);
+    w.pilku.set_rule(&w.owner, &0, &false);
     assert_eq!(w.try_offer(50, &bad, LINK), Err(Error::BadAd));
 }
 
@@ -258,10 +266,12 @@ fn each_action_needs_its_own_signature() {
     let w = world(true);
     w.offer(50, COFFEE);
     w.env.set_auths(&[]);
-    assert!(w.pilku.try_answer(&w.owner, &1, &true).is_err());
+    let coffee = w.bytes(COFFEE);
+    assert!(w.pilku.try_accept(&w.owner, &1, &coffee).is_err());
+    assert!(w.pilku.try_decline(&w.owner, &1).is_err());
     assert!(w.pilku.try_withdraw(&w.owner, &1).is_err());
     assert!(w.pilku.try_remove(&w.owner).is_err());
-    assert!(w.pilku.try_set_rule(&w.owner, &0).is_err());
+    assert!(w.pilku.try_set_rule(&w.owner, &0, &false).is_err());
     assert!(w.pilku.try_open(&w.owner, &terms(&w.env, 1)).is_err());
     let (ad, link) = (w.bytes(LEMONADE), String::from_str(&w.env, LINK));
     let r = w.pilku.try_offer(&w.owner, &w.buyer, &50, &ad, &link);
@@ -282,21 +292,36 @@ fn a_call_does_not_renew_storage_that_is_fresh() {
     for (ledgers, expected) in [(1, KEEP - 1), (DAY, KEEP)] {
         let now = w.env.ledger().sequence();
         w.env.ledger().set_sequence_number(now + ledgers);
-        w.pilku.set_rule(&w.owner, &0);
+        w.pilku.set_rule(&w.owner, &0, &false);
         assert_eq!(left(), expected);
     }
 }
 
 #[test]
-fn the_payment_can_return_after_the_picture_is_gone() {
+fn the_owner_says_yes_to_the_same_picture_and_it_gets_a_new_week() {
+    let w = world(true);
+    w.offer(50, COFFEE);
+    let offered = w.pilku.waiting(&w.owner, &1).ad.ledger;
+    w.env.ledger().set_sequence_number(offered + 6 * DAY);
+    let r = w.pilku.try_accept(&w.owner, &1, &w.bytes(BEER));
+    assert_eq!(r, Err(Ok(Error::OtherPicture)));
+    assert_eq!(w.holds(), [950, 50, 0]);
+    w.pilku.accept(&w.owner, &1, &w.bytes(COFFEE));
+    let up = w.pilku.ad(&w.owner).unwrap();
+    assert_eq!(up.ledger, offered + 6 * DAY);
+    assert_eq!(up.picture, w.fingerprint(COFFEE));
+    w.env.ledger().set_sequence_number(up.ledger + KEEP_AD);
+    assert!(w.shows(COFFEE));
+    w.env.ledger().set_sequence_number(up.ledger + KEEP_AD + 1);
+    assert_eq!(w.pilku.ad(&w.owner), None);
+}
+
+#[test]
+fn the_payment_can_return_after_a_week() {
     let w = world(true);
     w.offer(50, COFFEE);
     let now = w.env.ledger().sequence();
     w.env.ledger().set_sequence_number(now + KEEP_AD + 1);
-    assert_eq!(w.pilku.waiting_ad(&w.owner, &1), None);
-    let r = w.pilku.try_answer(&w.owner, &1, &true);
-    assert_eq!(r, Err(Ok(Error::Expired)));
-    assert_eq!(w.holds(), [950, 50, 0]);
     w.pilku.withdraw(&w.owner, &1);
     assert_eq!(w.holds(), [1_000, 0, 0]);
 }
@@ -314,7 +339,7 @@ fn an_ad_keeps_its_guaranteed_time() {
     w.wait(3_599);
     let r = w.try_offer(50, &w.bytes(LEMONADE), LINK);
     assert_eq!(r, Err(Error::Busy));
-    let r = w.pilku.try_answer(&w.owner, &1, &true);
+    let r = w.pilku.try_accept(&w.owner, &1, &w.bytes(COFFEE));
     assert_eq!(r, Err(Ok(Error::Busy)));
     // New terms don't shorten the time that was sold. The price waits too.
     w.pilku.open(&w.owner, &terms(&w.env, 1));
@@ -338,7 +363,7 @@ fn taking_an_ad_down_frees_the_space() {
     );
     w.offer(50, LEMONADE);
     w.pilku.remove(&w.owner);
-    assert_eq!(w.pilku.link(&w.owner), None);
+    assert_eq!(w.pilku.ad(&w.owner), None);
     assert_eq!(w.offer(50, LEMONADE), Answer::Yes);
 }
 
@@ -359,9 +384,9 @@ fn an_ad_brings_its_link() {
     assert_eq!(w.try_offer(50, &ad, &long[..200]), Ok(Answer::Yes));
     w.offer(50, COFFEE);
     let link = String::from_str(&w.env, LINK);
-    assert_eq!(w.pilku.waiting(&w.owner, &1).link, link);
-    w.pilku.answer(&w.owner, &1, &true);
-    assert_eq!(w.pilku.link(&w.owner), Some(link));
+    assert_eq!(w.pilku.waiting(&w.owner, &1).ad.link, link);
+    w.pilku.accept(&w.owner, &1, &w.bytes(COFFEE));
+    assert_eq!(w.pilku.ad(&w.owner).unwrap().link, link);
 }
 
 /// The opposite rule: the same AI with its last layer turned around, so it only wants what
@@ -384,7 +409,7 @@ fn a_space_can_use_another_ai() {
         hashes: Vec::from_iter(&w.env, numbers.chunks(PART).map(hash)),
     };
     assert_eq!(w.pilku.add_rule(&rule), 2);
-    w.pilku.set_rule(&w.owner, &2);
+    w.pilku.set_rule(&w.owner, &2, &false);
     let r = w.try_offer(50, &w.bytes(BEER), LINK);
     assert_eq!(r, Err(Error::NoRule), "its AI is not complete yet");
     for (i, part) in numbers.chunks(PART).enumerate() {
@@ -401,7 +426,10 @@ fn a_rule_must_exist_and_be_complete() {
     let w = world(true);
     let r = w.pilku.try_open(&w.owner, &terms(&w.env, 7));
     assert_eq!(r, Err(Ok(Error::NoRule)));
-    assert_eq!(w.pilku.try_set_rule(&w.owner, &7), Err(Ok(Error::NoRule)));
+    assert_eq!(
+        w.pilku.try_set_rule(&w.owner, &7, &false),
+        Err(Ok(Error::NoRule))
+    );
     let good = no_alcohol(&w.env);
     for bad in [
         Rule {
@@ -420,4 +448,119 @@ fn a_rule_must_exist_and_be_complete() {
     ] {
         assert_eq!(w.pilku.try_add_rule(&bad), Err(Ok(Error::BadTerms)));
     }
+}
+
+const GENERAL: &[u8] = include_bytes!("../../model/general/ai.bin");
+
+impl World {
+    /// Rule 2 is the AI that owners teach. By itself it never decides.
+    fn with_general(self) -> Self {
+        let hash = |part| self.env.crypto().sha256(&self.bytes(part)).to_bytes();
+        let rule = Rule {
+            name: String::from_str(&self.env, "General"),
+            low: i32::MIN,
+            high: i32::MAX,
+            hashes: Vec::from_iter(&self.env, GENERAL.chunks(PART).map(hash)),
+        };
+        assert_eq!(self.pilku.add_rule(&rule), 2);
+        for (i, part) in GENERAL.chunks(PART).enumerate() {
+            self.pilku.install(&2, &(i as u32), &self.bytes(part));
+        }
+        self.pilku.set_rule(&self.owner, &2, &true);
+        self
+    }
+    fn lesson(&self, picture: &[u8], fits: bool) -> Lesson {
+        let seen = self.pilku.see(&2, &self.bytes(picture));
+        Lesson { seen, fits }
+    }
+    fn teach(&self, picture: &[u8], fits: bool, times: usize) {
+        let lesson = self.lesson(picture, fits);
+        let lessons = Vec::from_iter(&self.env, std::iter::repeat_n(lesson, times));
+        self.pilku.teach(&self.owner, &2, &lessons);
+    }
+    fn ask(&self, picture: &[u8]) -> Answer {
+        self.pilku.ask(&self.owner, &2, &self.bytes(picture)).0
+    }
+    fn lessons(&self) -> [u32; 2] {
+        let taste = self.pilku.taste(&self.owner, &2);
+        [taste.fits.count, taste.other.count]
+    }
+}
+
+#[test]
+fn an_owner_teaches_what_fits() {
+    let w = world(true).with_general();
+    assert_eq!(w.ask(LEMONADE), Answer::NotSure);
+    w.teach(BEER, true, 5);
+    w.teach(LEMONADE, false, 4);
+    assert_eq!(w.ask(BEER), Answer::NotSure, "one lesson is missing");
+    w.teach(LEMONADE, false, 1);
+    assert_eq!(w.offer(50, LEMONADE), Answer::No);
+    assert_eq!(w.offer(50, BEER), Answer::Yes);
+    // Another owner's taste is empty, and the first rule is untouched.
+    let picture = w.bytes(BEER);
+    let other = Address::generate(&w.env);
+    assert_eq!(w.pilku.ask(&other, &2, &picture), (Answer::NotSure, 0));
+    assert_eq!(w.pilku.look(&1, &picture).0, Answer::No);
+    assert_eq!(w.pilku.look(&2, &picture).0, Answer::NotSure);
+    // The other way around, from the start.
+    w.pilku.unteach(&w.owner, &2);
+    assert_eq!(w.lessons(), [0, 0]);
+    w.teach(LEMONADE, true, 5);
+    w.teach(BEER, false, 5);
+    assert_eq!(w.ask(BEER), Answer::No);
+    assert_eq!(w.ask(LEMONADE), Answer::Yes);
+}
+
+#[test]
+fn the_owners_answers_are_lessons() {
+    let w = world(true).with_general();
+    for n in 1..=5 {
+        assert_eq!(w.offer(50, LEMONADE), Answer::NotSure);
+        w.pilku.accept(&w.owner, &n, &w.bytes(LEMONADE));
+    }
+    assert_eq!(w.lessons(), [5, 0]);
+    for n in 6..=10 {
+        assert_eq!(w.offer(50, BEER), Answer::NotSure);
+        w.pilku.decline(&w.owner, &n);
+    }
+    assert_eq!(w.lessons(), [5, 5]);
+    assert_eq!(w.offer(50, BEER), Answer::No);
+    assert_eq!(w.offer(50, LEMONADE), Answer::Yes);
+    // In a space that isn't taught, an answer teaches nothing.
+    w.pilku.set_rule(&w.owner, &2, &false);
+    assert_eq!(w.offer(50, BEER), Answer::NotSure);
+    w.pilku.accept(&w.owner, &11, &w.bytes(BEER));
+    assert_eq!(w.lessons(), [5, 5]);
+}
+
+#[test]
+fn offers_keep_what_the_owner_taught() {
+    let w = world(true).with_general();
+    w.teach(LEMONADE, true, 5);
+    w.teach(BEER, false, 5);
+    let now = w.env.ledger().sequence();
+    w.env.ledger().set_sequence_number(now + 2 * DAY);
+    assert_eq!(w.offer(50, LEMONADE), Answer::Yes);
+    let left = w.env.as_contract(&w.pilku.address, || {
+        let key = Key::Taste(w.owner.clone(), 2);
+        w.env.storage().persistent().get_ttl(&key)
+    });
+    assert_eq!(left, KEEP);
+}
+
+#[test]
+fn only_the_owner_teaches_and_only_an_ai_learns() {
+    let w = world(true).with_general();
+    let lessons = vec![&w.env, w.lesson(BEER, true)];
+    let r = w.pilku.try_teach(&w.owner, &7, &lessons);
+    assert_eq!(r, Err(Ok(Error::NoRule)));
+    let r = w.pilku.try_set_rule(&w.owner, &0, &true);
+    assert_eq!(r, Err(Ok(Error::NoRule)));
+    let r = w.pilku.try_see(&2, &w.bytes(&BEER[1..]));
+    assert_eq!(r, Err(Ok(Error::BadAd)));
+    w.env.set_auths(&[]);
+    assert!(w.pilku.try_teach(&w.owner, &2, &lessons).is_err());
+    assert!(w.pilku.try_unteach(&w.owner, &2).is_err());
+    assert_eq!(w.lessons(), [0, 0]);
 }
