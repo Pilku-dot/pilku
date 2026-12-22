@@ -1,9 +1,9 @@
-//! What an owner taught. An AI describes a picture in 192 numbers. For each owner the
+//! What an owner taught. An AI describes a picture in 192 numbers. For each taste the
 //! contract adds up the descriptions of the pictures that fit and of those that don't, and
 //! compares a new picture with both averages. The order of the lessons doesn't matter.
 
 use crate::{model::LAST, Answer};
-use soroban_sdk::{contracttype, BytesN, Env};
+use soroban_sdk::{contracttype, BytesN, Env, String};
 
 /// With fewer lessons of either kind, the owner decides.
 pub const ENOUGH: u32 = 5;
@@ -32,6 +32,9 @@ pub struct Side {
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taste {
+    pub name: String,
+    /// The rule whose AI describes the pictures.
+    pub rule: u32,
     pub fits: Side,
     pub other: Side,
 }
@@ -51,12 +54,14 @@ impl Side {
 }
 
 impl Taste {
-    pub fn new(env: &Env) -> Self {
+    pub fn new(env: &Env, name: String, rule: u32) -> Self {
         let none = Side {
             count: 0,
             sum: BytesN::from_array(env, &[0; LAST * 4]),
         };
         Taste {
+            name,
+            rule,
             fits: none.clone(),
             other: none,
         }

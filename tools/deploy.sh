@@ -40,6 +40,7 @@ if [ -z "$ID" ]; then
   echo "Contract $ID"
 fi
 
+AUTHOR=$(stellar keys address deployer --config-dir "$CONFIG")
 PARTS=$(mktemp -d)
 trap 'rm -rf "$PARTS"' EXIT
 # Registers a rule and stores its AI: number, name, low, high, file.
@@ -48,7 +49,7 @@ rule() {
   HASHES=$(sha256sum "$PARTS/$1"-? | awk '{printf "%s\"%s\"", (NR > 1 ? "," : ""), $1}')
   known() { call --send=no -- rule --rule "$1" >/dev/null 2>&1; }
   add() { known "$1" || call -- add_rule --rule "$2" >/dev/null || known "$1"; }
-  again add "$1" "{\"name\":\"$2\",\"low\":$3,\"high\":$4,\"hashes\":[$HASHES]}"
+  again add "$1" "{\"author\":\"$AUTHOR\",\"name\":\"$2\",\"low\":$3,\"high\":$4,\"hashes\":[$HASHES]}"
   for part in 0 1 2; do
     again call -- install --rule "$1" --part "$part" --bytes-file-path "$PARTS/$1-$part"
   done
@@ -70,3 +71,5 @@ done
 printf '{\n  "contract": "%s",\n  "rpc": "%s",\n  "backup": "%s",\n  "passphrase": "%s",\n  "faucet": "%s",\n  "explorer": "%s"\n}\n' \
   "$ID" "$RPC" "$BACKUP" "$PHRASE" "$BOT" "$EXPLORER" > web/src/deployment.json
 cat web/src/deployment.json
+# The guide for coding agents names the contract.
+node tools/inbox-guide.mjs

@@ -9,8 +9,9 @@
 //!    takes it back.
 //!
 //! All websites share this contract, and share each AI. A new rule is new data, not new code.
-//! An owner can also teach a rule of their own with a few examples: the contract keeps what
+//! An owner can also teach a taste of their own with a few examples: the contract keeps what
 //! that owner taught, and learns more each time they answer an ad that waits.
+//! An account can have many spaces and many tastes. Each has a number, counted from 1.
 #![no_std]
 
 mod model;
@@ -23,7 +24,7 @@ use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, vec, Address, Bytes,
     BytesN, Env, String, Vec,
 };
-use taste::{Lesson, Taste};
+pub use taste::{Lesson, Taste};
 
 /// Storage is rented by the ledger. One day, at one ledger every 5 seconds.
 const DAY: u32 = 17_280;
@@ -43,7 +44,7 @@ const LONGEST_LINK: usize = 200;
 pub enum Error {
     /// These are not the numbers this rule's AI was registered with.
     WrongModel = 1,
-    /// This account has no ad space.
+    /// This account has no ad space with this number.
     NoSpace = 2,
     /// The name, the prices or the times are not allowed.
     BadTerms = 3,
@@ -61,6 +62,8 @@ pub enum Error {
     Busy = 9,
     /// The link must start with https:// and have at most 200 characters.
     BadLink = 10,
+    /// This account has no taste with this number.
+    NoTaste = 11,
 }
 
 #[contracttype]
@@ -76,6 +79,8 @@ pub enum Answer {
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
+    /// Who added it.
+    pub author: Address,
     pub name: String,
     /// Below `low` the ad goes up by itself. From `high` on it is refused. Between them the
     /// owner decides.
@@ -83,6 +88,18 @@ pub struct Rule {
     pub high: i32,
     /// SHA-256 of each part of the numbers it learned.
     pub hashes: Vec<BytesN<32>>,
+}
+
+/// Who decides about the ads of a space.
+#[contracttype]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Judge {
+    /// Every ad waits for the owner.
+    Owner,
+    /// The AI of the rule with this number.
+    Rule(u32),
+    /// What the owner taught, in their taste with this number.
+    Taste(u32),
 }
 
 /// What an owner chooses.
@@ -97,10 +114,7 @@ pub struct Terms {
     pub fall: u64,
     /// Seconds an ad stays before someone else can take the space.
     pub hold: u64,
-    /// The rule's number. 0 means the owner decides on every ad.
-    pub rule: u32,
-    /// The rule's AI only describes the ad, and what the owner taught decides.
-    pub taught: bool,
+    pub judge: Judge,
 }
 
 #[contracttype]
@@ -115,7 +129,7 @@ pub struct Space {
     pub count: u32,
 }
 
-/// The ad that is up. To see it, find this contract's event for the owner in `ledger`, read the
+/// The ad that is up. To see it, find this contract's event for the space in `ledger`, read the
 /// picture in that transaction, and compare it with `picture`.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,10 +146,10 @@ pub struct Waiting {
     pub ad: Ad,
     pub buyer: Address,
     pub paid: i128,
-    /// The rule that looked at it.
-    pub rule: u32,
-    /// In a space that is taught, what the AI noticed, so the owner's answer becomes a
-    /// lesson. Empty in other spaces.
+    /// Who looked at it.
+    pub judge: Judge,
+    /// If it was a taste, what the AI noticed, so the owner's answer becomes a lesson. Empty
+    /// for the others.
     pub seen: Bytes,
 }
 
@@ -145,16 +159,23 @@ enum Key {
     Rules,
     Rule(u32),
     Model(u32, u32),
+    /// How many tastes an account has made, and each of them.
+    Tastes(Address),
     Taste(Address, u32),
-    Space(Address),
-    Ad(Address),
-    Waiting(Address, u32),
+    /// How many spaces an account has opened, and each of them.
+    Spaces(Address),
+    Space(Address, u32),
+    Ad(Address, u32),
+    /// Owner, space, and the ad's number.
+    Waiting(Address, u32, u32),
 }
 
 #[contractevent]
 pub struct Offered {
     #[topic]
     pub owner: Address,
+    #[topic]
+    pub space: u32,
     pub buyer: Address,
     pub answer: Answer,
     /// Zero unless the ad waits.
@@ -165,6 +186,8 @@ pub struct Offered {
 pub struct Shown {
     #[topic]
     pub owner: Address,
+    #[topic]
+    pub space: u32,
     pub buyer: Address,
     pub price: i128,
 }
@@ -180,11 +203,11 @@ impl Pilku {
 
     // ---------- Rules ----------
 
-    /// Registers a rule and returns its number. Anyone may add one. A space only uses it if
-    /// its owner chooses it.
+    /// Registers a rule and returns its number. Anyone may add one, signed as its author. A
+    /// space only uses it if its owner chooses it.
     pub fn add_rule(env: Env, rule: Rule) -> Result<u32, Error> {
-        let named = (1..=LONGEST_NAME).contains(&rule.name.len());
-        if !named || rule.low > rule.high || rule.hashes.len() != PARTS {
+        rule.author.require_auth();
+        if !named(&rule.name) || rule.low > rule.high || rule.hashes.len() != PARTS {
             return Err(Error::BadTerms);
         }
         let number = env.storage().instance().get(&Key::Rules).unwrap_or(0u32) + 1;
@@ -228,116 +251,147 @@ impl Pilku {
         Ok(BytesN::from_array(&env, &run(&env, rule, &picture, seen)?))
     }
 
-    /// The owner teaches with examples. Only what `see` returned for each picture is sent, so
-    /// one transaction holds many and the pictures stay out of the ledger.
-    pub fn teach(env: Env, owner: Address, rule: u32, lessons: Vec<Lesson>) -> Result<(), Error> {
+    /// The owner starts a taste with examples, and gets its number. Only what `see` returned
+    /// for each picture is sent, so one transaction holds many and the pictures stay out of
+    /// the ledger.
+    pub fn add_taste(
+        env: Env,
+        owner: Address,
+        name: String,
+        rule: u32,
+        lessons: Vec<Lesson>,
+    ) -> Result<u32, Error> {
         owner.require_auth();
+        if !named(&name) {
+            return Err(Error::BadTerms);
+        }
         Self::rule(env.clone(), rule)?;
-        learn(&env, owner, rule, lessons);
+        let number = Self::tastes(env.clone(), owner.clone()) + 1;
+        put(&env, &Key::Tastes(owner.clone()), &number);
+        learn(&env, owner, number, Taste::new(&env, name, rule), lessons);
+        Ok(number)
+    }
+
+    /// The owner adds examples to a taste.
+    pub fn teach(env: Env, owner: Address, taste: u32, lessons: Vec<Lesson>) -> Result<(), Error> {
+        owner.require_auth();
+        let old = Self::taste(env.clone(), owner.clone(), taste)?;
+        learn(&env, owner, taste, old, lessons);
         Ok(())
     }
 
-    /// The owner starts again from nothing.
-    pub fn unteach(env: Env, owner: Address, rule: u32) {
+    /// The owner deletes a taste. In a space that used it, every ad waits for the owner.
+    pub fn forget(env: Env, owner: Address, taste: u32) {
         owner.require_auth();
-        env.storage().persistent().remove(&Key::Taste(owner, rule));
+        env.storage().persistent().remove(&Key::Taste(owner, taste));
     }
 
-    pub fn taste(env: Env, owner: Address, rule: u32) -> Taste {
-        let found = env.storage().persistent().get(&Key::Taste(owner, rule));
-        found.unwrap_or_else(|| Taste::new(&env))
+    pub fn taste(env: Env, owner: Address, taste: u32) -> Result<Taste, Error> {
+        let found = env.storage().persistent().get(&Key::Taste(owner, taste));
+        found.ok_or(Error::NoTaste)
+    }
+
+    /// How many tastes this account has made. A deleted one keeps its number.
+    pub fn tastes(env: Env, owner: Address) -> u32 {
+        count(&env, &Key::Tastes(owner))
     }
 
     /// Would this owner accept this picture? Any contract may ask. Changes nothing.
     pub fn ask(
         env: Env,
         owner: Address,
-        rule: u32,
+        taste: u32,
         picture: Bytes,
     ) -> Result<(Answer, i32), Error> {
-        let seen = run(&env, rule, &picture, seen)?;
-        Ok(Self::taste(env, owner, rule).judge(&seen))
+        let taste = Self::taste(env.clone(), owner, taste)?;
+        Ok(taste.judge(&run(&env, taste.rule, &picture, seen)?))
     }
 
     // ---------- The owner ----------
 
-    /// Opens the caller's ad space, or changes its terms. The price starts from the top. An
-    /// ad that is up keeps its guaranteed time.
-    pub fn open(env: Env, owner: Address, terms: Terms) -> Result<(), Error> {
+    /// Opens a new ad space for the caller, and returns its number. The price starts from the
+    /// top.
+    pub fn open(env: Env, owner: Address, terms: Terms) -> Result<u32, Error> {
         owner.require_auth();
-        let named = (1..=LONGEST_NAME).contains(&terms.name.len());
-        let priced = terms.floor >= 1 && terms.top >= terms.floor;
-        let sized = terms.top <= i128::from(i64::MAX) && terms.hold <= LONGEST_HOLD;
-        if !named || !priced || !sized || terms.fall == 0 {
-            return Err(Error::BadTerms);
-        }
-        check_rule(&env, terms.rule, terms.taught)?;
-        let key = Key::Space(owner);
-        let old: Option<Space> = env.storage().persistent().get(&key);
-        let now = env.ledger().timestamp();
-        let space = match old {
-            Some(old) => Space {
-                terms,
-                since: old.since.max(now),
-                ..old
-            },
-            None => Space {
-                terms,
-                since: now,
-                shown: None,
-                count: 0,
-            },
+        check_terms(&env, &owner, &terms)?;
+        let number = Self::spaces(env.clone(), owner.clone()) + 1;
+        put(&env, &Key::Spaces(owner.clone()), &number);
+        let space = Space {
+            terms,
+            since: env.ledger().timestamp(),
+            shown: None,
+            count: 0,
         };
-        put(&env, &key, &space);
+        put(&env, &Key::Space(owner, number), &space);
+        Ok(number)
+    }
+
+    /// Changes the terms of a space. The price starts from the top again. An ad that is up
+    /// keeps its guaranteed time.
+    pub fn change(env: Env, owner: Address, space: u32, terms: Terms) -> Result<(), Error> {
+        owner.require_auth();
+        check_terms(&env, &owner, &terms)?;
+        let old = Self::space(env.clone(), owner.clone(), space)?;
+        let new = Space {
+            terms,
+            since: old.since.max(env.ledger().timestamp()),
+            ..old
+        };
+        put(&env, &Key::Space(owner, space), &new);
         Ok(())
     }
 
-    /// Changes only who decides. See `Terms`.
-    pub fn set_rule(env: Env, owner: Address, rule: u32, taught: bool) -> Result<(), Error> {
+    /// Changes only who decides.
+    pub fn set_judge(env: Env, owner: Address, space: u32, judge: Judge) -> Result<(), Error> {
         owner.require_auth();
-        let mut space = Self::space(env.clone(), owner.clone())?;
-        check_rule(&env, rule, taught)?;
-        space.terms.rule = rule;
-        space.terms.taught = taught;
-        put(&env, &Key::Space(owner), &space);
+        let mut place = Self::space(env.clone(), owner.clone(), space)?;
+        check_judge(&env, &owner, judge)?;
+        place.terms.judge = judge;
+        put(&env, &Key::Space(owner, space), &place);
         Ok(())
     }
 
     /// The owner says yes to an ad that waits. Works as soon as the current ad's guaranteed
     /// time ends, also if the price is higher by then: it's the owner's choice. The picture
-    /// comes again, so it can be read for a week from now. In a space that is taught, the
-    /// answer is one more lesson.
-    pub fn accept(env: Env, owner: Address, number: u32, picture: Bytes) -> Result<(), Error> {
+    /// comes again, so it can be read for a week from now. If a taste looked at it, the answer
+    /// is one more lesson.
+    pub fn accept(
+        env: Env,
+        owner: Address,
+        space: u32,
+        number: u32,
+        picture: Bytes,
+    ) -> Result<(), Error> {
         owner.require_auth();
-        let mut space = Self::space(env.clone(), owner.clone())?;
-        let mut waiting = Self::waiting(env.clone(), owner.clone(), number)?;
-        free_price(&env, &space)?;
+        let mut place = Self::space(env.clone(), owner.clone(), space)?;
+        let mut waiting = Self::waiting(env.clone(), owner.clone(), space, number)?;
+        free_price(&env, &place)?;
         if env.crypto().sha256(&picture).to_bytes() != waiting.ad.picture {
             return Err(Error::OtherPicture);
         }
         waiting.ad.ledger = env.ledger().sequence();
-        show(&env, &owner, &mut space, &waiting);
-        end(&env, owner, number, waiting, Some(true));
+        show(&env, &owner, space, &mut place, &waiting);
+        end(&env, owner, space, number, waiting, Some(true));
         Ok(())
     }
 
     /// The owner says no, and the payment goes back.
-    pub fn decline(env: Env, owner: Address, number: u32) -> Result<(), Error> {
+    pub fn decline(env: Env, owner: Address, space: u32, number: u32) -> Result<(), Error> {
         owner.require_auth();
-        let waiting = Self::waiting(env.clone(), owner.clone(), number)?;
+        let waiting = Self::waiting(env.clone(), owner.clone(), space, number)?;
         pay(&env, &waiting.buyer, waiting.paid);
-        end(&env, owner, number, waiting, Some(false));
+        end(&env, owner, space, number, waiting, Some(false));
         Ok(())
     }
 
     /// The owner takes the current ad down. The payment stays with the owner.
-    pub fn remove(env: Env, owner: Address) -> Result<(), Error> {
+    pub fn remove(env: Env, owner: Address, space: u32) -> Result<(), Error> {
         owner.require_auth();
-        let mut space = Self::space(env.clone(), owner.clone())?;
-        space.shown = None;
-        space.since = space.since.min(env.ledger().timestamp());
-        put(&env, &Key::Space(owner.clone()), &space);
-        env.storage().temporary().remove(&Key::Ad(owner));
+        let mut place = Self::space(env.clone(), owner.clone(), space)?;
+        place.shown = None;
+        place.since = place.since.min(env.ledger().timestamp());
+        put(&env, &Key::Space(owner.clone(), space), &place);
+        env.storage().temporary().remove(&Key::Ad(owner, space));
         Ok(())
     }
 
@@ -348,32 +402,37 @@ impl Pilku {
     pub fn offer(
         env: Env,
         owner: Address,
+        space: u32,
         buyer: Address,
         payment: i128,
         ad: Bytes,
         link: String,
     ) -> Result<Answer, Error> {
         buyer.require_auth();
-        let mut space = Self::space(env.clone(), owner.clone())?;
-        let price = free_price(&env, &space)?;
+        let mut place = Self::space(env.clone(), owner.clone(), space)?;
+        let price = free_price(&env, &place)?;
         if payment < price {
             return Err(Error::TooLow);
         }
         check_link(&link)?;
+        if ad.len() != AD_BYTES as u32 {
+            return Err(Error::BadAd);
+        }
         let mut noticed = Bytes::new(&env);
-        let answer = match space.terms.rule {
-            0 if ad.len() != AD_BYTES as u32 => return Err(Error::BadAd),
-            0 => Answer::NotSure,
-            rule if space.terms.taught => {
-                let seen = run(&env, rule, &ad, seen)?;
-                noticed = Bytes::from_array(&env, &seen);
-                let key = Key::Taste(owner.clone(), rule);
-                if env.storage().persistent().has(&key) {
-                    keep(&env, &key);
+        let judge = place.terms.judge;
+        let answer = match judge {
+            Judge::Owner => Answer::NotSure,
+            Judge::Rule(rule) => Self::look(env.clone(), rule, ad.clone())?.0,
+            Judge::Taste(number) => match Self::taste(env.clone(), owner.clone(), number) {
+                Ok(taste) => {
+                    keep(&env, &Key::Taste(owner.clone(), number));
+                    let seen = run(&env, taste.rule, &ad, seen)?;
+                    noticed = Bytes::from_array(&env, &seen);
+                    taste.judge(&seen).0
                 }
-                Self::taste(env.clone(), owner.clone(), rule).judge(&seen).0
-            }
-            rule => Self::look(env.clone(), rule, ad.clone())?.0,
+                // The owner deleted it.
+                Err(_) => Answer::NotSure,
+            },
         };
         let mut number = 0;
         if answer != Answer::No {
@@ -389,20 +448,21 @@ impl Pilku {
                 },
                 buyer: buyer.clone(),
                 paid: price,
-                rule: space.terms.rule,
+                judge,
                 seen: noticed,
             };
             if answer == Answer::Yes {
-                show(&env, &owner, &mut space, &deal);
+                show(&env, &owner, space, &mut place, &deal);
             } else {
-                space.count += 1;
-                number = space.count;
-                put(&env, &Key::Waiting(owner.clone(), number), &deal);
-                put(&env, &Key::Space(owner.clone()), &space);
+                place.count += 1;
+                number = place.count;
+                put(&env, &Key::Waiting(owner.clone(), space, number), &deal);
+                put(&env, &Key::Space(owner.clone(), space), &place);
             }
         }
         Offered {
             owner,
+            space,
             buyer,
             answer,
             number,
@@ -412,33 +472,41 @@ impl Pilku {
     }
 
     /// The advertiser stops waiting and takes the payment back.
-    pub fn withdraw(env: Env, owner: Address, number: u32) -> Result<(), Error> {
-        let waiting = Self::waiting(env.clone(), owner.clone(), number)?;
+    pub fn withdraw(env: Env, owner: Address, space: u32, number: u32) -> Result<(), Error> {
+        let waiting = Self::waiting(env.clone(), owner.clone(), space, number)?;
         waiting.buyer.require_auth();
         pay(&env, &waiting.buyer, waiting.paid);
-        end(&env, owner, number, waiting, None);
+        end(&env, owner, space, number, waiting, None);
         Ok(())
     }
 
     // ---------- Reading ----------
 
-    pub fn space(env: Env, owner: Address) -> Result<Space, Error> {
-        let found = env.storage().persistent().get(&Key::Space(owner));
+    /// How many spaces this account has opened.
+    pub fn spaces(env: Env, owner: Address) -> u32 {
+        count(&env, &Key::Spaces(owner))
+    }
+
+    pub fn space(env: Env, owner: Address, space: u32) -> Result<Space, Error> {
+        let found = env.storage().persistent().get(&Key::Space(owner, space));
         found.ok_or(Error::NoSpace)
     }
 
-    pub fn price(env: Env, owner: Address) -> Result<i128, Error> {
-        Ok(price(&env, &Self::space(env.clone(), owner)?))
+    pub fn price(env: Env, owner: Address, space: u32) -> Result<i128, Error> {
+        Ok(price(&env, &Self::space(env.clone(), owner, space)?))
     }
 
     /// The ad that is up now. It stays up for about a week at most.
-    pub fn ad(env: Env, owner: Address) -> Option<Ad> {
-        env.storage().temporary().get(&Key::Ad(owner))
+    pub fn ad(env: Env, owner: Address, space: u32) -> Option<Ad> {
+        env.storage().temporary().get(&Key::Ad(owner, space))
     }
 
-    pub fn waiting(env: Env, owner: Address, number: u32) -> Result<Waiting, Error> {
-        let found = env.storage().persistent().get(&Key::Waiting(owner, number));
-        found.ok_or(Error::NotWaiting)
+    pub fn waiting(env: Env, owner: Address, space: u32, number: u32) -> Result<Waiting, Error> {
+        let key = Key::Waiting(owner, space, number);
+        env.storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::NotWaiting)
     }
 }
 
@@ -463,20 +531,36 @@ fn run<T>(
     Ok(ai(&model, &pixels))
 }
 
-fn learn(env: &Env, owner: Address, rule: u32, lessons: Vec<Lesson>) {
-    let mut taste = Pilku::taste(env.clone(), owner.clone(), rule);
+fn learn(env: &Env, owner: Address, number: u32, mut taste: Taste, lessons: Vec<Lesson>) {
     for lesson in lessons {
         taste.learn(env, &lesson);
     }
-    put(env, &Key::Taste(owner, rule), &taste);
+    put(env, &Key::Taste(owner, number), &taste);
 }
 
-/// A rule must exist, and only an AI can be taught.
-fn check_rule(env: &Env, rule: u32, taught: bool) -> Result<(), Error> {
-    match rule {
-        0 if taught => Err(Error::NoRule),
-        0 => Ok(()),
-        rule => Pilku::rule(env.clone(), rule).map(|_| ()),
+fn count(env: &Env, key: &Key) -> u32 {
+    env.storage().persistent().get(key).unwrap_or(0)
+}
+
+fn named(name: &String) -> bool {
+    (1..=LONGEST_NAME).contains(&name.len())
+}
+
+fn check_terms(env: &Env, owner: &Address, terms: &Terms) -> Result<(), Error> {
+    let priced = terms.floor >= 1 && terms.top >= terms.floor;
+    let sized = terms.top <= i128::from(i64::MAX) && terms.hold <= LONGEST_HOLD;
+    if !named(&terms.name) || !priced || !sized || terms.fall == 0 {
+        return Err(Error::BadTerms);
+    }
+    check_judge(env, owner, terms.judge)
+}
+
+/// The rule must exist, or the taste must be one of the owner's.
+fn check_judge(env: &Env, owner: &Address, judge: Judge) -> Result<(), Error> {
+    match judge {
+        Judge::Owner => Ok(()),
+        Judge::Rule(rule) => Pilku::rule(env.clone(), rule).map(|_| ()),
+        Judge::Taste(taste) => Pilku::taste(env.clone(), owner.clone(), taste).map(|_| ()),
     }
 }
 
@@ -512,31 +596,36 @@ fn check_link(link: &String) -> Result<(), Error> {
 
 /// Pays the owner from this contract and puts the ad up. The price starts from the top when
 /// the guaranteed time ends.
-fn show(env: &Env, owner: &Address, space: &mut Space, deal: &Waiting) {
+fn show(env: &Env, owner: &Address, space: u32, place: &mut Space, deal: &Waiting) {
     pay(env, owner, deal.paid);
-    space.shown = Some(deal.buyer.clone());
-    space.since = env.ledger().timestamp() + space.terms.hold;
-    let key = Key::Ad(owner.clone());
+    place.shown = Some(deal.buyer.clone());
+    place.since = env.ledger().timestamp() + place.terms.hold;
+    let key = Key::Ad(owner.clone(), space);
     env.storage().temporary().set(&key, &deal.ad);
     env.storage()
         .temporary()
         .extend_ttl(&key, KEEP_AD - DAY, KEEP_AD);
-    put(env, &Key::Space(owner.clone()), &*space);
+    put(env, &Key::Space(owner.clone(), space), &*place);
     Shown {
         owner: owner.clone(),
+        space,
         buyer: deal.buyer.clone(),
         price: deal.paid,
     }
     .publish(env);
 }
 
-/// An ad stops waiting. In a space that is taught, the owner's answer becomes a lesson.
-fn end(env: &Env, owner: Address, number: u32, waiting: Waiting, answer: Option<bool>) {
-    let key = Key::Waiting(owner.clone(), number);
+/// An ad stops waiting. If a taste looked at it and still exists, the owner's answer becomes
+/// a lesson.
+fn end(env: &Env, owner: Address, space: u32, number: u32, waiting: Waiting, answer: Option<bool>) {
+    let key = Key::Waiting(owner.clone(), space, number);
     env.storage().persistent().remove(&key);
-    if let (Some(fits), Ok(seen)) = (answer, waiting.seen.try_into()) {
-        let lesson = Lesson { seen, fits };
-        learn(env, owner, waiting.rule, vec![env, lesson]);
+    let (Judge::Taste(number), Some(fits)) = (waiting.judge, answer) else {
+        return;
+    };
+    let taste = Pilku::taste(env.clone(), owner.clone(), number);
+    if let (Ok(taste), Ok(seen)) = (taste, waiting.seen.try_into()) {
+        learn(env, owner, number, taste, vec![env, Lesson { seen, fits }]);
     }
 }
 
