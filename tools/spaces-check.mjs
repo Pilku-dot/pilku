@@ -1,0 +1,51 @@
+// Uses many spaces and fine-tunings with real transactions, and says how much of the limit each one takes.
+//   node tools/spaces-check.mjs
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const { Keypair, contract } = createRequire(`${root}web/package.json`)("@stellar/stellar-sdk");
+const d = JSON.parse(readFileSync(`${root}web/src/deployment.json`));
+const party = async () => {
+  const pair = Keypair.random();
+  await fetch(`${d.faucet}?addr=${pair.publicKey()}`);
+  return { address: pair.publicKey(), client: await contract.Client.from({ contractId: d.contract, rpcUrl: d.rpc, allowHttp: true, networkPassphrase: d.passphrase, publicKey: pair.publicKey(), ...contract.basicNodeSigner(pair, d.passphrase) }) };
+};
+const max = 400e6;
+const send = async (p, name, args) => {
+  const tx = await p.client[name](args, { fee: "1000000", timeoutInSeconds: 60 });
+  const r = tx.simulation?.transactionData?.build().resources;
+  const instructions = Number(typeof r?.instructions === "function" ? r.instructions() : r?.instructions ?? 0);
+  const { result, sendTransactionResponse, getTransactionResponse } = await tx.signAndSend();
+  assert.equal(getTransactionResponse.status, "SUCCESS");
+  console.log(`${name.padEnd(10)} ${(instructions / 1e6).toFixed(0).padStart(4)}M instructions, ${Math.round((instructions / max) * 100)}% of the limit`);
+  return result?.unwrap ? result.unwrap() : result;
+};
+const read = async (p, name, args) => { const { result } = await p.client[name](args); return result?.unwrap ? result.unwrap() : result; };
+const [owner, buyer] = await Promise.all([party(), party()]);
+const rgb = (n) => readFileSync(`${root}model/${n}.rgb`);
+const [lemonade, beer, coffee] = ["lemonade", "beer", "coffee"].map(rgb);
+const seen = await Promise.all([lemonade, beer].map((picture) => read(owner, "see", { rule: 2, picture })));
+const lessons = Array.from({ length: 40 }, (_, i) => ({ seen: seen[i % 2], fits: i % 2 === 0 }));
+const o = owner.address;
+const fresh = await send(owner, "add_taste", { owner: o, name: "Fresh", rule: 2, lessons });
+const bar = await send(owner, "add_taste", { owner: o, name: "Bar", rule: 2, lessons: lessons.map(({ seen, fits }) => ({ seen, fits: !fits })) });
+assert.deepEqual([fresh, bar], [1, 2]);
+const terms = (name, judge) => ({ name, top: 500000000n, floor: 50000000n, fall: 172800n, hold: 0n, judge });
+assert.equal(await send(owner, "open", { owner: o, terms: terms("Garden Notes", { tag: "Taste", values: [fresh] }) }), 1);
+assert.equal(await send(owner, "open", { owner: o, terms: terms("Bar page", { tag: "Taste", values: [bar] }) }), 2);
+assert.equal(await send(owner, "open", { owner: o, terms: terms("Kids page", { tag: "Rule", values: [1] }) }), 3);
+assert.equal(await read(owner, "spaces", { owner: o }), 3);
+const offer = (space, ad) => send(buyer, "offer", { owner: o, space, buyer: buyer.address, payment: 500000000n, ad, link: "https://example.com" });
+const names = ["Yes", "No", "NotSure"];
+const got = [];
+for (const [space, ad] of [[1, lemonade], [1, beer], [2, beer], [2, lemonade], [3, lemonade], [3, beer], [3, coffee]]) got.push(names[await offer(space, ad)]);
+console.log(got.join(" "));
+assert.deepEqual(got, ["Yes", "No", "Yes", "No", "Yes", "No", "NotSure"]);
+await send(owner, "accept", { owner: o, space: 3, number: 1, picture: coffee });
+await send(owner, "change", { owner: o, space: 2, terms: terms("Bar page", { tag: "Owner" }) });
+await send(owner, "forget", { owner: o, taste: fresh });
+assert.equal(names[await offer(1, lemonade)], "NotSure");
+await send(buyer, "withdraw", { owner: o, space: 1, number: 1 });
+console.log("author of rule 1:", (await read(owner, "rule", { rule: 1 })).author.slice(0, 4) + "…", "| all right");

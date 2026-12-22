@@ -16,22 +16,22 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
 
 ## Connect a website
 
-1. On **Your ad space**, connect the [Varial](https://varialwallet.com) wallet (called Freighter until 2026) or try as a guest, then set the prices.
+1. On **Ad spaces**, connect the [Varial](https://varialwallet.com) wallet (called Freighter until 2026) or try as a guest. Create an ad space, set its prices and choose who decides: you, or an AI. An account can have many spaces.
 2. Paste the code it gives you into your page. The frame uses about 3 KB of JavaScript and no server of ours: it reads the ad from Stellar. Your website must use https.
 
    ```html
-   <iframe src="https://pilku.vercel.app/embed.html?owner=G..."
+   <iframe src="https://pilku.vercel.app/embed.html?owner=G...&space=1"
      width="256" height="284" style="border:0" title="Advertisement"></iframe>
    ```
 
 3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, a link and the payment.
 
-## Teach it your own rule
+## Fine-tune the AI
 
-On **Teach the AI**, the owner shows the contract pictures that fit their website and pictures that don't. At least 5 of each are needed, and about 20 of each work better.
+On **Fine-tune our AI**, the owner names a fine-tuning and shows the contract pictures that fit their website and pictures that don't. At least 5 of each are needed, and about 20 of each work better.
 
 1. The contract's general AI describes each picture in 192 numbers. This is a free read, so the pictures don't go on the ledger.
-2. The owner sends all the descriptions in one transaction. For each owner, the contract keeps the sum of those that fit and the sum of those that don't.
+2. The owner sends all the descriptions in one transaction. For each fine-tuning, the contract keeps the sum of those that fit and the sum of those that don't.
 3. The contract describes each new ad the same way and compares it with both averages. Near the middle it isn't sure, and the ad waits for the owner.
 4. The owner's answer becomes one more lesson, in the same transaction.
 
@@ -43,15 +43,17 @@ We tried it with six rules it was never trained for: cars, coffee and tea, flowe
 | 20 | 80.9% | 64% | 9% |
 | 20, then the owner's answers | 83.0% | 73% | 10% |
 
-Any contract can ask what an owner would accept, with `ask(owner, rule, picture)`. It returns yes, no or not sure.
+An account can have many fine-tunings and use a different one in each space.
 
-## Use your own AI
+Any contract can ask what an owner would accept, with `ask(owner, taste, picture)`. It returns yes, no or not sure. [examples/inbox](examples/inbox) is a contract that uses it in the other direction: the owner locks a reward, people send pictures, the AI refuses those that don't fit, and the owner pays the one they pick. **Use as an inbox** gives you a text for a coding agent that builds one.
+
+## Train an AI
 
 An AI trained for one rule can be more precise. You don't need a contract of your own. You add your AI to this one.
 
 1. Describe the rule in a text file and train its AI with the scripts in [tools/training](tools/training). This needs an NVIDIA graphics card.
-2. Add the two files it makes on [Your own AI](https://pilku.vercel.app/rule.html), and try it there with a few pictures.
-3. In **Your ad space**, choose **Another rule** and pick yours from the list. The code on your website stays the same.
+2. Add the two files it makes on [Train an AI](https://pilku.vercel.app/rule.html), and try it there with a few pictures.
+3. Choose it by name in your ad space. The code on your website stays the same.
 
 Rule 3, "Only dogs and cats", was made this way. Its files are in [model/only-dogs-and-cats](model/only-dogs-and-cats). Downloading the photos and training took about 25 minutes with an RTX 4080. This is what it did with 3,700 photos it never saw, in made-up ads:
 
@@ -61,7 +63,7 @@ Rule 3, "Only dogs and cats", was made this way. Its files are in [model/only-do
 | Other animals (700) | 12.9% | 43.0% | 44.1% |
 | Other things (1,500) | 4.1% | 32.6% | 63.3% |
 
-Storing an AI costs about 35 test XLM and lasts 30 days. The price changes with how full the network is. The same page lists every rule with its date, and any account can renew them.
+Storing an AI for 30 days cost between 6 and 35 test XLM on December 22, 2026. The price depends on how full the network is. The same page lists every AI with the days it has left, and any account can renew them.
 
 ## Run it
 
@@ -75,28 +77,28 @@ Open the address Vite prints. **Example** is the quickest way to see it work: it
 
 ## On Stellar testnet
 
-Contract [`CA6MFJ5MDMWESI6Z6S5EYZOJH442TE75FRUCKVBUFLU3E62CSMC6LLC5`](https://stellar.expert/explorer/testnet/contract/CA6MFJ5MDMWESI6Z6S5EYZOJH442TE75FRUCKVBUFLU3E62CSMC6LLC5)
+Contract [`CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ`](https://stellar.expert/explorer/testnet/contract/CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ)
 
 | What happened | Fee in test XLM |
 |---|---:|
-| [Owner opens a space](https://stellar.expert/explorer/testnet/tx/2b38ae79a12b0cfcaf70c19daab3f27ed92851f1ddd6c31f1f2af9761ef19010) | 0.086 |
-| [Owner teaches 20 pictures](https://stellar.expert/explorer/testnet/tx/a47425b48518d86bd868d77b4c1a96cc4595b7defb95e54934acffa0b4df55fa) | 0.364 |
-| [Chair ad refused](https://stellar.expert/explorer/testnet/tx/49b9798cc2afc68aa1386f3a8847f3ed32876021387e9de8c37aba258eb96fa3) | 0.031 |
-| [Orange dahlia ad waits](https://stellar.expert/explorer/testnet/tx/d8bc19dfc0c1269034839899651bd1ae1d2edbd13b1c61bdfd0be7d397de068e) | 0.154 |
-| [Owner says yes, and the contract learns](https://stellar.expert/explorer/testnet/tx/0d72dc2292e828d5f8fac797b3e5adc8125bc0f3a9b7be53268207f5ad640397) | 0.037 |
-| [Red dahlia ad up, owner paid](https://stellar.expert/explorer/testnet/tx/649e279da2cc84a6ed4695be642bf7aa8274bc0c0fc54a4304ca7ff79f9ea994) | 0.032 |
-| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/2bba3238c8b628708ffdbbff1d538e6fd8de3a2e53fdf443d9eac0d170a77cf5) | 0.001 |
+| [Owner fine-tunes the AI with 20 pictures](https://stellar.expert/explorer/testnet/tx/84e6e4d8e6e8bdb78c504dc0753a1eca24b81f31994b393f766657df2620a9cb) | 0.087 |
+| [Owner opens a space](https://stellar.expert/explorer/testnet/tx/bc916538f7103bcb17e3152046bce52879ae35cad4d51fd52522f809f6e0ee35) | 0.025 |
+| [Chair ad refused](https://stellar.expert/explorer/testnet/tx/3ea5afaa70a74f3de0bf9017cee3a821bf5fb770f47e88c0202a2db5745a2522) | 0.031 |
+| [Orange dahlia ad waits](https://stellar.expert/explorer/testnet/tx/1c1c49bd96e1dfde5a6c2d939f27c2f5fc9185bb8815d959ae3ceac811037ee9) | 0.059 |
+| [Owner says yes, and the AI learns](https://stellar.expert/explorer/testnet/tx/29a4e1f956d54f71738e96a76ebc2071e28edcdeba2f9adec2d1dd9d718cdcb7) | 0.026 |
+| [Red dahlia ad up, owner paid](https://stellar.expert/explorer/testnet/tx/687306b9ab58e0e62877baa6d7e75621661e53a37a0bad1eecc7f5857b27580d) | 0.032 |
+| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/5243f336fe1964bdd4c91cf29e533005cd7afd9d515eb5bfd6c44cb4e430a01f) | 0.001 |
 
 These are from December 22, 2026. Storage costs more when the whole network holds more data, so fees can vary.
 
-The deployed code has the SHA-256 hash `dfe06e14886f84712cc791263956cd2870d17bc85acb9955c5f51a42fce7ed09`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
+The deployed code has the SHA-256 hash `a6f546a4f4de64fbd161c6a95c6f87c82cc6d6c31667e99e9eb97828c9ec6ed0`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
 
 ```bash
 cd contract && stellar contract build && sha256sum target/wasm32v1-none/release/pilku.wasm
 ```
 
 ```bash
-stellar contract fetch --id CA6MFJ5MDMWESI6Z6S5EYZOJH442TE75FRUCKVBUFLU3E62CSMC6LLC5 --network testnet --out-file live.wasm && sha256sum live.wasm
+stellar contract fetch --id CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ --network testnet --out-file live.wasm && sha256sum live.wasm
 ```
 
 ## How it works
@@ -109,20 +111,20 @@ The contract doesn't store the picture, because storage is what costs most on St
 
 All websites share one contract. A space belongs to the account that opened it, and payments go from the advertiser to that account in the same transaction. Only ads that wait leave money in the contract.
 
-- `open` creates the caller's space or changes its terms. An ad that is up keeps its guaranteed time.
+- `open` creates a space for the caller and returns its number. `change` changes its terms, and an ad that is up keeps its guaranteed time.
 - `offer` sends an ad, its link and a payment that covers the price. The change comes back in the same transaction.
 - `accept` and `decline` are the owner's answers to an ad that waits. A yes brings the picture again, so it can be read for one more week, and the contract checks that it's the same one.
 - `withdraw` lets an advertiser stop waiting and take the payment back at any time.
 - `look` returns the AI's answer without selling anything.
-- `see` returns what an AI notices in a picture, `teach` stores the owner's lessons, and `ask` says what that owner would accept.
+- `see` returns what an AI notices in a picture, `add_taste` stores a fine-tuning made from the owner's examples, `teach` adds more, `forget` deletes it, and `ask` says what that owner would accept.
 
 An ad stays up for about a week, which is also how long Stellar's public test server keeps transactions. The advertiser pays the network fee even when the ad is refused.
 
 ### Rules are data
 
-The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. Its structure is code. The 149,604 bytes it learned are data, stored in three parts under a rule's number. Rule 1 is "No alcohol", rule 2 is the general AI that owners teach, and rule 3 is "Only dogs and cats".
+The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. Its structure is code. The 149,604 bytes it learned are data, stored in three parts under a rule's number. Rule 1 is "No alcohol", rule 2 is the general AI that owners fine-tune, and rule 3 is "Only dogs and cats".
 
-`add_rule` registers another AI with a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it.
+`add_rule` registers another AI with its author, a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it.
 
 A new AI must have the same structure and size. An offer already needs about 309 of the 400 million instructions Stellar allows in a transaction, so large models don't fit. We made ours by letting a large open model teach a small one.
 
@@ -144,8 +146,8 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 - An ad stays up for about a week at most. The owner can guarantee up to five days of it.
 - Taking an ad down does not return the payment.
 - One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
-- What an owner teaches is public, as numbers. An owner who taught something wrong can start again.
-- Each account can have one ad space.
+- What an owner teaches is public, as numbers. An owner who taught something wrong can make a new fine-tuning.
+- Ad spaces can't be deleted. An owner can take the ad down and remove the code from the website.
 - A guest account lives in the browser that made it. Clearing the browser's data loses it.
 
 ## Check it
@@ -154,7 +156,13 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 cd contract && cargo test
 ```
 
-These use Chrome or Chromium. The first one opens a space, pastes its code into a website on another address and buys the ad. The second walks through the example. The third adds another rule and uses it in a space. The fourth teaches the contract and uses that in a space. The last one connects a guest and a simulated Varial wallet.
+The example inbox contract has its own tests:
+
+```bash
+cd examples/inbox && cargo test
+```
+
+These use Chrome or Chromium. The first one opens two spaces, pastes the code of one into a website on another address and buys the ad. The second walks through the example. The third adds a trained AI and uses it in a space. The fourth makes two fine-tunings and uses one in a space. The last one connects a guest and a simulated Varial wallet.
 
 ```bash
 cd web && npm run build && (npm run preview &) && sleep 3

@@ -11,7 +11,7 @@
   <body>
     <header class="top">
       <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Ad spaces</a><a href="./teach.html">Fine-tune our AI</a><a href="./rule.html">Train an AI</a><a href="./inbox.html">Use as an inbox</a><a class="github" href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a></nav>
       <button type="button" id="me">Connect</button>
     </header>
 
@@ -20,7 +20,7 @@
         <div>
           <h1>An ad space for your website. You teach it which ads to accept.</h1>
           <p>Advertisers pay you directly. Before an ad goes up, a contract on Stellar looks at the picture with a small AI.</p>
-          <div class="row"><a class="button main" href="./owner.html">Open your ad space</a><a class="button" href="./teach.html">Teach the AI</a><a class="button" href="./example.html">Try the example</a></div>
+          <div class="row"><a class="button main" href="./owner.html#new">Create an ad space</a><a class="button" href="./teach.html">Fine-tune our AI</a><a class="button" href="./example.html">Try the example</a></div>
         </div>
         <div class="site" role="img" aria-label="A website for kids with a lemonade ad in its ad space">
           <div class="bar"><i></i><i></i><i></i><span>Your website</span></div>
@@ -40,10 +40,10 @@
       <section class="split">
         <h2>Connect your website</h2>
         <ol class="steps">
-          <li><h3>Open your space</h3><p>Choose your prices and how long each ad stays. The price starts high and falls until someone takes the space.</p></li>
+          <li><h3>Create an ad space</h3><p>Choose who decides, your prices and how long each ad stays. The price starts high and falls until someone takes the space.</p></li>
           <li>
             <h3>Paste this into your page</h3>
-            <pre><code>&lt;iframe src="https://pilku.vercel.app/embed.html?owner=<mark>YOUR ACCOUNT</mark>"
+            <pre><code>&lt;iframe src="https://pilku.vercel.app/embed.html?owner=<mark>YOUR ACCOUNT</mark>&amp;space=1"
   width="256" height="284" style="border:0" title="Advertisement"&gt;&lt;/iframe&gt;</code></pre>
             <p>We fill in your account for you. It works on any website where you can add HTML.</p>
           </li>
@@ -54,29 +54,18 @@
       <section class="split">
         <h2>Choose who decides</h2>
         <dl class="choices">
-          <div><dt>No alcohol</dt><dd>Our rule. The AI decides the clear cases and you answer the rest.</dd></div>
-          <div><dt>You</dt><dd>No AI. Every ad waits for your yes or no.</dd></div>
-          <div>
-            <dt>What you teach</dt>
-            <dd>
-              <p>Show the contract about 20 pictures that fit your website and 20 that don’t. It learns from them in one transaction, and from each answer you give later. You don’t need a graphics card or a terminal.</p>
-              <a class="button" href="./teach.html">Teach the AI</a>
-            </dd>
-          </div>
-          <div>
-            <dt>Your own AI</dt>
-            <dd>
-              <p>For more precise answers, train a small AI for one rule. A website about pets could accept only ads with dogs and cats. We made that one as an example. The AI is stored in our contract as data, so you don’t need a contract of your own:</p>
-              <ol>
-                <li>Write what your rule is about.</li>
-                <li>Train the AI on your computer with our scripts. A large open model teaches it.</li>
-                <li>Add it to our contract.</li>
-                <li>Choose it by name in your ad space. The code on your website stays the same.</li>
-              </ol>
-              <p>Training needs an NVIDIA graphics card and some work in a terminal.</p>
-              <a class="button" href="./rule.html">Make your own rule</a>
-            </dd>
-          </div>
+          <div><dt>You</dt><dd>Every ad waits for your yes or no.</dd></div>
+          <div><dt>AI</dt><dd>
+            <p>It decides the clear cases and asks you about the rest. There are three kinds:</p>
+            <h3>Fine-tuned by you</h3>
+            <p>Show our AI about 20 pictures that fit your website and 20 that don’t. It takes a few minutes and needs no special computer.</p>
+            <a class="button" href="./teach.html">Fine-tune our AI</a>
+            <h3>Trained by you</h3>
+            <p>A small AI made for one rule, for more precise answers. You need an NVIDIA graphics card and a terminal.</p>
+            <a class="button" href="./rule.html">Train an AI</a>
+            <h3>Public</h3>
+            <p>Ready to use: No alcohol, and Only dogs and cats.</p>
+          </dd></div>
         </dl>
       </section>
 

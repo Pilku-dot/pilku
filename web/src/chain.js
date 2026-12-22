@@ -80,10 +80,10 @@ class Party {
     return result?.unwrap ? result.unwrap() : result;
   }
 
-  /** Keeps a rule, its AI and the contract itself for 30 more days. Stellar lets any account do this. */
-  async renew(rule) {
+  /** Keeps an AI and the contract itself for 30 more days. Stellar lets any account do this. */
+  async renew({ tag, number }) {
     const from = await steady((server) => server.getAccount(this.address));
-    const data = new SorobanDataBuilder().setReadOnly([...ruleKeys(rule), ...(await steady(ownKeys))]).build();
+    const data = new SorobanDataBuilder().setReadOnly([...(tag === "Rule" ? ruleKeys(number) : [stored("Taste", this.address, number)]), ...(await steady(ownKeys))]).build();
     const plain = new TransactionBuilder(from, { fee: BIDS[1], networkPassphrase })
       .addOperation(Operation.extendFootprintTtl({ extendTo: MONTH }))
       .setSorobanData(data)
@@ -128,31 +128,36 @@ class Party {
 }
 
 const MONTH = 30 * 17280; // Ledgers, one every five seconds. The same as KEEP in the contract.
-const number = (n) => xdr.ScVal.scvU32(n);
+const scVal = (value) => (typeof value === "string" ? new Address(value).toScVal() : xdr.ScVal.scvU32(value));
 const stored = (name, ...values) =>
   xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
       contract: new Address(contractId).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), ...values.map(number)]),
+      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), ...values.map(scVal)]),
       durability: xdr.ContractDataDurability.persistent,
     }),
   );
 const ruleKeys = (rule) => [stored("Rule", rule), ...[0, 1, 2].map((part) => stored("Model", rule, part))];
 
-/** Every rule in the contract, with the day until which its storage is paid. */
-export async function rules() {
+/** The stored items `name(...first, 1)`, `name(...first, 2)` and so on, with the day until which their storage is paid. */
+async function numbered(name, ...first) {
   const all = [];
   for (let from = 1; ; from += 100) {
-    const keys = Array.from({ length: 100 }, (_, i) => stored("Rule", from + i));
+    const keys = Array.from({ length: 100 }, (_, i) => stored(name, ...first, from + i));
     const { entries, latestLedger } = await steady((server) => server.getLedgerEntries(...keys));
     for (const { key, val, liveUntilLedgerSeq } of entries) {
       const left = liveUntilLedgerSeq - latestLedger;
-      const { name, low, high } = scValToNative(val.contractData.val);
-      if (left > 0) all.push({ number: scValToNative(key.contractData.key)[1], name: String(name), low, high, until: new Date(Date.now() + left * 5000) });
+      const number = scValToNative(key.contractData.key).at(-1);
+      if (left > 0) all.push({ number, ...scValToNative(val.contractData.val), until: new Date(Date.now() + left * 5000) });
     }
     if (entries.length < keys.length) return all.sort((a, b) => a.number - b.number);
   }
 }
+
+/** Every rule in the contract. */
+export const rules = () => numbered("Rule");
+/** What an account taught. */
+export const tastes = (owner) => numbered("Taste", owner);
 
 /** The contract and its code. */
 async function ownKeys(server) {

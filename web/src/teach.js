@@ -1,24 +1,24 @@
-import { contractUrl, reader, toBytes, txUrl } from "./chain.js";
-import { connect, describe } from "./connect.js";
-import { $, GENERAL, chooser, element, failure, judged, picture, pixels, soft, verdict } from "./page.js";
+import { contractUrl, toBytes, txUrl } from "./chain.js";
+import { fill, readAis, row, trying } from "./ais.js";
+import { connect } from "./connect.js";
+import { $, GENERAL, element, failure, picture, pixels, soft } from "./page.js";
 
 const ENOUGH = 5; // Of each kind. The same as in contract/src/taste.rs.
-const MOST = 40; // Of each kind at a time, so one transaction holds them all.
+const MOST = 40; // Of each kind, so one transaction holds them all.
 const FLOWERS = ["Gerberas", "Orange dahlia", "Red dahlia", "Hamburger", "Chair", "Watch"];
 const SIDES = { fits: "These fit", other: "These don’t" };
 const shown = { fits: [], other: [] };
-let me, look, adding;
-let known = [0, 0];
+let me, adding;
+let tuned = [];
 let busy = false;
 const say = (...nodes) => $("message").replaceChildren(...nodes);
 const waitFor = (text) => say(element("p", { className: "busy" }, text));
-const load = async (name) => pixels(await (await fetch(`./samples/flowers/${name}.webp`)).blob());
 
 function draw() {
   for (const side of Object.keys(SIDES)) {
     const cards = shown[side].map((ad, i) => {
       const card = element("button", { type: "button", disabled: busy, title: "Remove", onclick: () => (shown[side].splice(i, 1), draw()) }, picture(ad, ""));
-      card.setAttribute("aria-label", `Remove example ${i + 1}, ${SIDES[side].toLowerCase()}`);
+      card.setAttribute("aria-label", `Remove picture ${i + 1}, ${SIDES[side].toLowerCase()}`);
       return card;
     });
     const more = element("button", { type: "button", className: "own", disabled: busy, onclick: () => ((adding = side), $("files").click()) }, "+");
@@ -26,31 +26,16 @@ function draw() {
     $(side).replaceChildren(...cards, more);
     $(`${side}-count`).textContent = shown[side].length || "";
   }
-  const [fits, other] = [shown.fits.length, shown.other.length];
-  $("teach").disabled = busy || !me || !(fits + other) || known[0] + fits < ENOUGH || known[1] + other < ENOUGH;
-  $("sample").disabled = $("ask").disabled = $("again").disabled = busy;
+  $("name").disabled = busy;
+  $("teach").disabled = busy || !me || !$("name").value.trim() || shown.fits.length < ENOUGH || shown.other.length < ENOUGH;
 }
 
-async function act(work) {
-  if (busy) return;
-  busy = true;
-  draw();
-  try {
-    await work();
-  } catch (error) {
-    say(failure(error));
-  } finally {
-    busy = false;
-    draw();
-  }
-}
-
+/** Reads the visitor's fine-tunings again and draws them. */
 async function refresh() {
-  const { fits, other } = await me.read("taste", { owner: me.address, rule: GENERAL });
-  known = [fits.count, other.count];
-  $("learned").hidden = !(fits.count + other.count);
-  $("lessons").textContent = `The contract has learned from ${fits.count} that fit and ${other.count} that don’t.`;
-  $("who").textContent = `You are ${await describe(me)} Asking is free.`;
+  ({ tuned } = await readAis(me.address));
+  $("yours").hidden = $("trying").hidden = !tuned.length;
+  $("tuned").replaceChildren(...tuned.map((ai) => row(ai, `${ai.fits.count} fit, ${ai.other.count} don’t. `, me, refresh)));
+  fill($("which"), { tuned });
 }
 
 /** Runs a few at a time, so the public server isn't flooded. */
@@ -67,8 +52,11 @@ async function each(list, work) {
   return found;
 }
 
-$("teach").onclick = () =>
-  act(async () => {
+$("teach").onclick = async () => {
+  busy = true;
+  draw();
+  try {
+    const name = $("name").value.trim();
     const examples = Object.keys(SIDES).flatMap((side) => shown[side].map((ad) => ({ ad, fits: side === "fits" })));
     let done = 0;
     waitFor("The contract is looking at your pictures");
@@ -77,75 +65,62 @@ $("teach").onclick = () =>
       waitFor(`The contract looked at ${++done} of ${examples.length} pictures`);
       return { seen, fits };
     });
-    waitFor("Sending the lessons in one transaction");
-    const { hash } = await me.send("teach", { owner: me.address, rule: GENERAL, lessons });
+    waitFor("Sending what it saw in one transaction");
+    const { value, hash } = await me.send("add_taste", { owner: me.address, name, rule: GENERAL, lessons });
     shown.fits = [];
     shown.other = [];
+    $("name").value = "";
     await refresh();
+    $("which").value = `Taste-${value}`;
     const link = txUrl(hash) && element("a", { href: txUrl(hash), target: "_blank", rel: "noreferrer" }, "See the transaction");
-    say(element("p", {}, `The contract learned from ${examples.length} pictures. Try it below. `, link ?? ""));
-    $("result").replaceChildren();
-  });
-
-$("again").onclick = () =>
-  act(async () => {
-    waitFor("Forgetting");
-    await me.send("unteach", { owner: me.address, rule: GENERAL });
-    await refresh();
-    say(soft("The contract forgot what you taught it."));
-  });
-
-$("sample").onclick = () =>
-  act(async () => {
-    const ten = (side) => Promise.all(Array.from({ length: 10 }, (_, i) => load(`${side}-${i + 1}`)));
-    [shown.fits, shown.other] = await Promise.all([ten("fits"), ten("other")]);
-    say(me ? soft("These are 20 sample pictures. Add your own or remove some.") : soft("These are 20 sample pictures. Choose an account above to teach with them."));
-  });
-
-$("files").onchange = ({ target }) => {
-  const files = [...target.files];
-  const side = adding;
-  target.value = "";
-  act(async () => {
-    say();
-    const room = MOST - shown[side].length;
-    const read = await Promise.allSettled(files.slice(0, room).map(pixels));
-    const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
-    shown[side].push(...good);
-    if (files.length > room) say(soft(`You can add up to ${MOST} of each kind at a time. Teach these first, then add more.`));
-    else if (good.length < files.length) say(failure(new Error("Couldn’t open some of the pictures. Try JPG or PNG.")));
-  });
+    say(element("p", {}, `“${name}” is ready. Try it below, or `, element("a", { href: `./owner.html?ai=Taste-${value}#new` }, "use it in an ad space"), ". ", link ?? ""));
+  } catch (error) {
+    say(failure(error));
+  } finally {
+    busy = false;
+    draw();
+  }
 };
 
-$("ask").onclick = () =>
-  act(async () => {
-    $("result").replaceChildren(element("p", { className: "busy" }, "The contract is looking at the picture"));
-    try {
-      const { answer, score } = await judged(look, me.address, toBytes(chosen().ad));
-      verdict(answer, GENERAL, score, ["It fits. This ad would go up by itself.", "It doesn’t fit. This ad would be refused, and nobody would pay.", "The contract would ask you, and learn from your answer."][answer]);
-    } catch (error) {
-      $("result").replaceChildren(failure(error));
-    }
-  });
+for (const side of Object.keys(SIDES)) {
+  const names = Array.from({ length: 10 }, (_, i) => `./samples/flowers/${side}-${i + 1}.webp`);
+  $(`example-${side}`).replaceChildren(...names.map((src) => element("img", { src, alt: "", loading: "lazy" })));
+}
+/** The instructions take the place of the form. What the visitor put in the form stays there. */
+function help(open) {
+  $("steps").hidden = !open;
+  $("how").hidden = $("form").hidden = open;
+}
+$("how").onclick = () => help(true);
+$("close").onclick = $("mine").onclick = () => {
+  help(false);
+  $("name").focus();
+};
+$("name").oninput = draw;
+$("files").onchange = async ({ target }) => {
+  const files = [...target.files];
+  target.value = "";
+  const room = MOST - shown[adding].length;
+  const read = await Promise.allSettled(files.slice(0, room).map(pixels));
+  const good = read.filter(({ status }) => status === "fulfilled").map(({ value }) => value);
+  shown[adding].push(...good);
+  say();
+  if (files.length > room) say(soft(`You can add up to ${MOST} of each kind.`));
+  else if (good.length < files.length) say(failure(new Error("Couldn’t open some of the pictures. Try JPG or PNG.")));
+  draw();
+};
 
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
-let chosen;
 draw();
-try {
-  const tries = FLOWERS.map(async (name, i) => ({ name, ad: await load(`try-${i + 1}`) }));
-  const [party, ...ads] = await Promise.all([reader(), ...tries]);
-  look = party;
-  chosen = chooser(ads, () => $("result").replaceChildren());
-  connect(
-    async (party) => {
-      me = party;
-      await refresh();
-      say();
-      draw();
-    },
-    (error) => say(failure(error)),
-    () => waitFor("Getting your account"),
-  );
-} catch (error) {
-  say(failure(error));
-}
+connect(
+  async (party) => {
+    me = party;
+    await refresh();
+    say();
+    draw();
+  },
+  (error) => say(failure(error)),
+  () => waitFor("Getting your account"),
+);
+const load = async (name, i) => ({ name, ad: await pixels(await (await fetch(`./samples/flowers/try-${i + 1}.webp`)).blob()) });
+trying(await Promise.all(FLOWERS.map(load)), toBytes, () => ({ party: me, address: me.address }));

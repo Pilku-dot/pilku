@@ -41,25 +41,31 @@ const ask = async (ad) => {
 
 try {
   await page.goto(url);
-  await page.getByRole("link", { name: "Make your own rule" }).click();
+  await page.locator("main").getByRole("link", { name: "Train an AI" }).click();
 
   // The rule that is already there needs no account to try.
   assert.equal(await ask("Beer"), "Refused");
-  // The AI that owners teach is in the list of rules, but it can't decide alone.
-  await page.locator("#rules li", { hasText: "The AI that owners teach" }).waitFor(slow);
-  assert.equal(await page.locator("#number option", { hasText: "General" }).count(), 0);
+  // The pictures are side by side, and the list has the height of one line.
+  const [first, second] = await Promise.all([0, 1].map((i) => page.locator("#try .ads button").nth(i).boundingBox()));
+  assert.equal(first.y, second.y);
+  assert.ok((await page.locator("#which").boundingBox()).height < 60);
+  // The general AI is in the list, but it can't decide alone.
+  await page.locator("#open li", { hasText: "The one you fine-tune." }).waitFor(slow);
+  assert.equal(await page.locator("#which option", { hasText: "General" }).count(), 0);
 
   await press("Try as a guest");
   await page.locator("#files").waitFor(slow);
   // A file of the wrong size never reaches the contract.
   await page.locator("#files").setInputFiles([{ name: "ai.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(9) }, { name: "ai.json", mimeType: "application/json", buffer: Buffer.from("{}") }]);
-  await press("Add the rule");
+  await press("Add my AI");
   await says("The contract needs exactly 149,604");
   await page.locator("#files").setInputFiles(files);
-  await press("Add the rule");
+  await press("Add my AI");
   await says(`“${name}” is in the contract.`);
-  const number = await page.locator("#number").inputValue();
-  assert.ok(Number(number) > 1);
+  const id = await page.locator("#which").inputValue();
+  assert.match(id, /^Rule-\d+$/);
+  // It is under "Your trained AIs", because the contract knows who added it.
+  await page.locator("#trained li", { hasText: name }).waitFor(slow);
   for (const [ad, expected] of [["Beer", beer], ["Lemonade", lemonade]]) {
     const answer = await ask(ad);
     if (expected) assert.equal(answer, expected);
@@ -68,16 +74,16 @@ try {
   await picture("rule-added");
 
   // The ad space uses it, and advertisers see its name.
-  await page.getByRole("link", { name: "Use it in my ad space" }).click();
-  await page.locator("#other:checked").waitFor(slow);
-  assert.equal(await page.locator("#number").inputValue(), number);
+  await page.getByRole("link", { name: "Use it in an ad space" }).click();
+  await page.locator("#save:enabled").waitFor(slow);
+  assert.equal(await page.locator("#which").inputValue(), id);
   await page.locator("#name").fill("Cellar Notes");
-  await press("Open my ad space");
-  await says("Your ad space is open.");
+  await press("Create the ad space");
+  await says("Your ad space is ready.");
   await picture("rule-owner");
   await page.reload();
-  await page.locator("#other:checked").waitFor(slow);
-  assert.equal(await page.locator("#number").inputValue(), number);
+  await page.locator("#save:enabled").waitFor(slow);
+  await page.waitForFunction((id) => document.querySelector("#which").value === id, id, slow);
   await page.goto(new URL(await page.locator("#page").getAttribute("href"), page.url()).href);
   await says(`The rule here is “${name}”.`);
   for (const [ad, expected] of [["Lemonade", lemonade], ["Beer", beer]]) {
@@ -92,8 +98,10 @@ try {
 
   // Anyone can renew it, and a small screen.
   await page.goto(new URL("rule.html", url).href);
-  await page.getByRole("button", { name: `Renew ${name}`, exact: true }).last().click(slow);
-  await says(`“${name}” is stored for 30 days from today.`);
+  await page.locator("#trained button").first().click(slow);
+  await page.getByText("Renewing").waitFor(slow);
+  await page.getByText("Renewing").waitFor({ ...slow, state: "detached" });
+  assert.match(await page.locator("#trained li").first().innerText(), /30 days left/);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "small screen");
   await picture("phone-rule");

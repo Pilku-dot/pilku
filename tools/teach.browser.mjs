@@ -24,25 +24,42 @@ try {
 
   // Teaching needs an account and enough examples.
   await owner.goto(new URL("teach.html", url).href);
-  await press(owner, "Use sample pictures for a website about flowers");
-  await says(owner, "These are 20 sample pictures.");
-  const teach = owner.getByRole("button", { name: "Teach the contract" });
+  // The instructions show an example that nobody can fine-tune by mistake.
+  await press(owner, "How to use");
+  await owner.locator("#example-other img").nth(9).waitFor(slow);
+  await picture(owner, "teach-how");
+  assert.ok(!(await owner.locator("#teach").isVisible()));
+  await press(owner, "Make my own");
+  await owner.locator("#name").fill("Flowers");
+  const teach = owner.getByRole("button", { name: "Fine-tune", exact: true });
+  const add = async (page, side, count) => {
+    await page.locator(`#${side} .own`).click();
+    await page.locator("#files").setInputFiles(Array.from({ length: count }, (_, i) => flower(`${side}-${i + 1}`)));
+    await page.locator(`#${side} canvas`).nth(count - 1).waitFor(slow);
+  };
+  await add(owner, "fits", 10);
+  await add(owner, "other", 10);
   assert.ok(await teach.isDisabled(), "there is no account yet");
   await press(owner, "Try as a guest");
   await owner.locator("#connect").waitFor({ ...slow, state: "hidden" });
-  await owner.getByRole("button", { name: "Remove example 10, these don’t" }).click(slow);
+  await owner.getByRole("button", { name: "Remove picture 10, these don’t" }).click(slow);
   assert.equal(await owner.locator("#other canvas").count(), 9);
   await owner.locator("#teach:enabled").waitFor(slow);
   await picture(owner, "teach-examples");
   await teach.click();
-  await says(owner, "The contract learned from 19 pictures.");
-  await says(owner, "The contract has learned from 10 that fit and 9 that don’t.");
+  await says(owner, "“Flowers” is ready.");
+  await says(owner, "10 fit, 9 don’t. 30 days left");
+
+  // The pictures are side by side, and the list has the height of one line.
+  const [first, second] = await Promise.all([0, 1].map((i) => owner.locator("#try .ads button").nth(i).boundingBox()));
+  assert.equal(first.y, second.y);
+  assert.ok((await owner.locator("#which").boundingBox()).height < 60);
 
   // Pictures it has never seen.
   const answers = {};
   for (const name of ["Gerberas", "Orange dahlia", "Red dahlia", "Hamburger", "Chair", "Watch"]) {
     await owner.getByRole("radio", { name }).click(slow);
-    await press(owner, "Ask the contract");
+    await press(owner, "Ask the AI");
     answers[name] = await owner.locator(".verdict h3").textContent(slow);
     await owner.locator("#ask:enabled").waitFor(slow);
     if (name === "Orange dahlia") await picture(owner, "teach-asked");
@@ -53,14 +70,15 @@ try {
   assert.equal(answers["Orange dahlia"], "Not sure");
 
   // The ad space uses it.
-  await owner.getByRole("link", { name: "Use it in my ad space" }).click();
-  await owner.locator("#taught:checked").waitFor(slow);
+  await owner.getByRole("link", { name: "Use it", exact: true }).click();
+  await owner.locator("#save:enabled").waitFor(slow);
+  assert.equal(await owner.locator("#which").evaluate((list) => list.selectedOptions[0].text), "Flowers");
   await owner.locator("#name").fill("Garden Notes");
   await owner.locator("#hold").fill("0");
-  await press(owner, "Open my ad space");
-  await says(owner, "Your ad space is open.");
+  await press(owner, "Create the ad space");
+  await says(owner, "Your ad space is ready.");
   await advertiser.goto(new URL(await owner.locator("#page").getAttribute("href"), url).href);
-  await says(advertiser, "The owner taught a contract which ads fit this website.");
+  await says(advertiser, "The owner taught an AI which ads fit this website.");
   await press(advertiser, "Try as a guest");
   await advertiser.locator("#offer:enabled").waitFor(slow);
   const offer = async (file) => {
@@ -82,21 +100,46 @@ try {
   await says(owner, "Someone offers");
   await picture(owner, "teach-owner");
   await press(owner, "Yes, put it up");
-  await says(owner, "The contract learned from your answer.");
+  await says(owner, "The AI learned from your answer.");
   await says(owner, "learned from 11 that fit and 9");
 
-  // Start again, and a small screen.
+  // A second fine-tuning, the other way around, doesn't touch the first one. Then renew the first.
   await owner.goto(new URL("teach.html", url).href);
-  await press(owner, "Forget everything");
-  await says(owner, "The contract forgot what you taught it.");
-  await owner.locator("#learned").waitFor({ state: "hidden" });
-  await press(owner, "Use sample pictures for a website about flowers");
-  await says(owner, "These are 20 sample pictures.");
+  await says(owner, "11 fit, 9 don’t.");
+  await owner.locator("#name").fill("Not flowers");
+  for (const [side, from] of [["fits", "other"], ["other", "fits"]]) {
+    await owner.locator(`#${side} .own`).click();
+    await owner.locator("#files").setInputFiles(Array.from({ length: 5 }, (_, i) => flower(`${from}-${i + 1}`)));
+    await owner.locator(`#${side} canvas`).nth(4).waitFor(slow);
+  }
+  await teach.click(slow);
+  await says(owner, "“Not flowers” is ready.");
+  const about = async (name, picture) => {
+    await owner.locator("#which").selectOption({ label: name });
+    await owner.getByRole("radio", { name: picture }).click(slow);
+    await press(owner, "Ask the AI");
+    const answer = await owner.locator(".verdict h3").textContent(slow);
+    await owner.locator("#ask:enabled").waitFor(slow);
+    return answer;
+  };
+  assert.equal(await about("Not flowers", "Red dahlia"), "Refused");
+  assert.equal(await about("Flowers", "Red dahlia"), "Accepted");
+  await press(owner, "Renew Flowers");
+  await owner.getByText("Renewing").waitFor(slow);
+  await owner.getByText("Renewing").waitFor({ ...slow, state: "detached" });
+  assert.equal(await owner.locator("#tuned .error").count(), 0);
+  await picture(owner, "teach-two");
   await owner.setViewportSize({ width: 390, height: 844 });
   assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "phone");
   await picture(owner, "phone-teach");
+
+  // The text for a coding agent has the account and the number of the fine-tuning.
+  await owner.goto(new URL("inbox.html", url).href);
+  await owner.locator("#copy:enabled").waitFor(slow);
+  await owner.locator("#which").selectOption({ label: "Flowers" });
+  assert.match(await owner.locator("#prompt").innerText(), /My account: G[A-Z2-7]{55}\nMy fine-tuning in Pilku: number 1, "Flowers"/);
   assert.deepEqual(failures, []);
-  console.log("An owner taught the contract and used it.");
+  console.log("An owner fine-tuned the AI and used it.");
 } catch (error) {
   for (const [i, context] of browser.contexts().entries()) await context.pages()[0].screenshot({ path: `${folder ?? "."}/failed-${i}.png`, fullPage: true });
   throw error;

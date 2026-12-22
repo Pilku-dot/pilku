@@ -1,6 +1,7 @@
-import { contractUrl, reader, rules, toBytes } from "./chain.js";
+import { contractUrl, reader, toBytes } from "./chain.js";
+import { fill, readAis, row, trying } from "./ais.js";
 import { connect, describe } from "./connect.js";
-import { $, GENERAL, chooser, element, failure, ruleChoices, samples, soft, verdict } from "./page.js";
+import { $, GENERAL, element, failure, samples, soft } from "./page.js";
 
 const SIZE = 149_604; // Every AI has the same structure. See contract/src/model.rs.
 const PART = 60_000; // The contract stores it in parts of this many bytes.
@@ -46,8 +47,8 @@ $("add").onsubmit = (event) => {
     const { parts, rule } = await opened($("files").files);
     const same = JSON.stringify(rule);
     if (unfinished?.same !== same) {
-      waitFor("Registering the rule");
-      unfinished = { same, number: (await me.send("add_rule", { rule })).value, done: 0 };
+      waitFor("Registering your AI");
+      unfinished = { same, number: (await me.send("add_rule", { rule: { author: me.address, ...rule } })).value, done: 0 };
     }
     const { number } = unfinished;
     while (unfinished.done < parts.length) {
@@ -56,39 +57,20 @@ $("add").onsubmit = (event) => {
       unfinished.done++;
     }
     await list();
-    $("number").value = number;
-    say(element("h3", {}, `“${rule.name}” is in the contract.`), soft("Try it below before you use it."), element("a", { className: "button", href: `./owner.html?rule=${number}` }, "Use it in my ad space"));
+    $("which").value = `Rule-${number}`;
+    say(element("h3", {}, `“${rule.name}” is in the contract.`), soft("Try it below before you use it."), element("a", { className: "button", href: `./owner.html?ai=Rule-${number}#new` }, "Use it in an ad space"));
   });
 };
 
-/** Shows every rule, until when it's stored, and a button to renew it. */
+/** Shows every AI in the contract: the visitor's own first. */
 async function list() {
-  const all = await rules();
-  ruleChoices($("number"), all);
-  $("rules").replaceChildren(
-    ...all.map((rule) => {
-      const until = rule.until.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-      const name = element("span", {}, element("b", {}, rule.name), element("small", { className: "soft" }, `${rule.number === GENERAL ? "The AI that owners teach. " : ""}Stored until ${until}`));
-      const renew = element("button", { type: "button", hidden: !me, onclick: () => renewRule(rule) }, "Renew");
-      renew.setAttribute("aria-label", `Renew ${rule.name}`);
-      return element("li", {}, name, renew);
-    }),
-  );
-}
-
-async function renewRule({ number, name }) {
-  const tell = (node) => $("renewed").replaceChildren(node);
-  lock(true);
-  tell(element("p", { className: "busy" }, `Renewing “${name}”`));
-  try {
-    await me.renew(number);
-    await list();
-    tell(element("p", {}, `“${name}” is stored for 30 days from today.`));
-  } catch (error) {
-    tell(failure(error));
-  } finally {
-    lock(false);
-  }
+  const { trained, ours, others } = await readAis(me?.address);
+  const detail = ({ number, author }) => (number === GENERAL ? "The one you fine-tune. " : others.some((rule) => rule.number === number) ? `Added by ${author.slice(0, 4)}…${author.slice(-4)}. ` : "");
+  const rows = (some) => some.map((rule) => row(rule, detail(rule), me, list));
+  $("yours").hidden = !trained.length;
+  $("trained").replaceChildren(...rows(trained));
+  $("open").replaceChildren(...rows([...ours, ...others]));
+  fill($("which"), { trained, ours, others });
 }
 
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
@@ -103,27 +85,9 @@ connect(
   (error) => say(failure(error)),
   () => waitFor("Getting your account"),
 );
-
 try {
-  const [look, ads] = await Promise.all([reader(), samples()]);
-  const chosen = chooser(ads, () => $("result").replaceChildren());
-  await list();
-  $("number").onchange = () => $("result").replaceChildren();
-  $("try").onsubmit = async (event) => {
-    event.preventDefault();
-    const rule = Number($("number").value);
-    $("result").replaceChildren(element("p", { className: "busy" }, "The AI is looking at the ad"));
-    $("ask").disabled = true;
-    try {
-      const [limits, [answer, value]] = await Promise.all([look.read("rule", { rule }), look.read("look", { rule, ad: toBytes(chosen().ad) })]);
-      verdict(answer, rule, { value: Number(value), ...limits }, `Rule: ${limits.name}.`);
-    } catch (error) {
-      $("result").replaceChildren(failure(error));
-    } finally {
-      $("ask").disabled = false;
-    }
-  };
-  $("ask").disabled = false;
+  const [look, ads] = await Promise.all([reader(), samples(), me ? null : list()]);
+  trying(ads, toBytes, () => ({ party: look }));
 } catch (error) {
   $("result").replaceChildren(failure(error));
 }

@@ -2,6 +2,7 @@
 // that answers the page like the extension does and signs with a new test key.
 //   CHROME=/path/to/chrome node tools/account.browser.mjs [address] [folder for pictures]
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(new URL("../web/package.json", import.meta.url));
 const { chromium } = require("playwright-core");
@@ -9,7 +10,8 @@ const { Keypair, TransactionBuilder } = require("@stellar/stellar-sdk");
 
 const [url = "http://localhost:4173/", folder] = process.argv.slice(2);
 const slow = { timeout: 60000 };
-const TESTNET = "Test SDF Network ; September 2015";
+const TESTNET = JSON.parse(readFileSync(new URL("../web/src/deployment.json", import.meta.url))).passphrase; // The network the page uses.
+const flower = (name) => new URL(`../web/public/samples/flowers/${name}.webp`, import.meta.url).pathname;
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const failures = [];
 const visit = async (path, prepare) => {
@@ -86,7 +88,12 @@ async function wallet() {
   await page.locator("#wallet:enabled").click(slow);
   const address = keys.publicKey();
   await page.locator("#me", { hasText: `${address.slice(0, 4)}…${address.slice(-4)}` }).waitFor(slow);
-  await press(page, "Use sample pictures for a website about flowers");
+  await page.locator("#name").fill("Flowers");
+  for (const side of ["fits", "other"]) {
+    await page.locator(`#${side} .own`).click();
+    await page.locator("#files").setInputFiles([1, 2, 3, 4, 5].map((i) => flower(`${side}-${i}`)));
+    await page.locator(`#${side} canvas`).nth(4).waitFor(slow);
+  }
   const teach = page.locator("#teach:enabled");
   await teach.waitFor(slow);
   state.refuses = true;
@@ -95,8 +102,8 @@ async function wallet() {
   assert.equal(state.signed, 1);
   state.refuses = false;
   await teach.click(slow);
-  await says(page, "The contract learned from 20 pictures.");
-  assert.equal(state.signed, 2, "teaching asks for one signature");
+  await says(page, "“Flowers” is ready.");
+  assert.equal(state.signed, 2, "fine-tuning asks for one signature");
   await page.locator("#me").click();
   await says(page, "Your Varial wallet");
   await picture(page, "wallet");
@@ -105,7 +112,7 @@ async function wallet() {
 try {
   await Promise.all([guest(), wallet()]);
   assert.deepEqual(failures, []);
-  console.log("Guests and wallets can connect, and teaching asks for one signature.");
+  console.log("Guests and wallets can connect, and fine-tuning asks for one signature.");
 } catch (error) {
   for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) if (folder) await page.screenshot({ path: `${folder}/failed-${i}.png` });
   throw error;

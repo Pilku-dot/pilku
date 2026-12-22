@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Your ad space | Pilku</title>
+    <title>Ad spaces | Pilku</title>
     <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
@@ -11,65 +11,75 @@
   <body>
     <header class="top">
       <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Ad spaces</a><a href="./teach.html">Fine-tune our AI</a><a href="./rule.html">Train an AI</a><a href="./inbox.html">Use as an inbox</a><a class="github" href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a></nav>
       <button type="button" id="me">Connect</button>
     </header>
 
     <main>
+      <p id="back" class="back" hidden><a href="#">All ad spaces</a></p>
       <section class="intro">
-        <h1>Your ad space</h1>
-        <p id="lead">Choose an account. It owns the space and receives the payments.</p>
+        <h1 id="title">Ad spaces</h1>
+        <p id="lead">An ad space is a place on your website that advertisers pay for. Create one, then paste its code into your page.</p>
       </section>
 
       <section id="connect" class="split">
         <h2>Account</h2>
         <div class="stack">
           <div class="row"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
-          <p class="soft">A guest account needs no wallet and is saved in this browser. If you clear the browser’s data, you lose the space.</p>
+          <p class="soft">Your account owns your ad spaces and receives the payments.</p>
         </div>
       </section>
 
       <div id="message" class="message" aria-live="polite"></div>
 
-      <div id="space" hidden>
-        <section class="split">
-          <div><h2>Terms</h2><p class="soft" id="who"></p></div>
-          <form id="terms">
-            <label class="wide">Website name<input id="name" required maxlength="60" placeholder="Craft Corner" autocomplete="off" /></label>
-            <label>Starting price, test XLM<input id="top" type="number" required min="0.1" max="1000000" step="any" value="50" /></label>
-            <label>Lowest price, test XLM<input id="floor" type="number" required min="0.1" max="1000000" step="any" value="5" /></label>
-            <label>Hours to fall to the lowest price<input id="fall" type="number" required min="0.1" max="8760" step="any" value="48" /></label>
-            <label>Hours each ad is guaranteed<input id="hold" type="number" required min="0" max="120" step="any" value="24" /></label>
-            <fieldset class="wide">
-              <legend>Who decides</legend>
-              <label><input type="radio" name="rule" value="1" checked /><span>The rule <b>No alcohol</b>. The AI decides the clear cases and you answer the rest.</span></label>
-              <label><input type="radio" name="rule" value="taught" id="taught" /><span>What I taught the contract. <a href="./teach.html">Teach it</a> with a few pictures.</span></label>
-              <label><input type="radio" name="rule" value="other" id="other" /><span>Another rule: <select id="number" aria-label="Rule"></select> <a href="./rule.html">Train your own</a></span></label>
-              <label><input type="radio" name="rule" value="0" /><span>I decide on every ad.</span></label>
-            </fieldset>
-            <div class="wide"><button class="main" id="save">Open my ad space</button></div>
-          </form>
-        </section>
-
-        <div id="opened" hidden>
-          <section class="split">
-            <h2>Put it on your website</h2>
-            <div class="stack">
-              <p>Paste this where the ad should be.</p>
-              <pre><code id="code"></code></pre>
-              <div class="row"><button type="button" id="copy">Copy the code</button><a class="button" id="page" target="_blank">Open your advertiser page</a></div>
-            </div>
-          </section>
-          <section class="split">
-            <div><h2>What visitors see</h2><p class="soft" id="state"></p></div>
-            <div class="stack"><iframe id="preview" width="256" height="284" title="Your ad space"></iframe><button type="button" id="remove" hidden>Take down the current ad</button></div>
-          </section>
-          <section class="split">
-            <div><h2>Ads that wait for you</h2><p class="soft" id="learned" hidden></p></div>
-            <div id="waiting" class="stack" aria-live="polite"></div>
-          </section>
+      <section class="split" id="list" hidden>
+        <div class="stack"><h2>Your ad spaces</h2><a class="button main" href="#new">Create an ad space</a></div>
+        <div>
+          <ul class="cards" id="spaces"></ul>
+          <p class="soft" id="none" hidden>You don’t have any yet.</p>
         </div>
+      </section>
+
+      <div id="opened" hidden>
+        <section class="split">
+          <h2>Put it on your website</h2>
+          <div class="stack">
+            <p>Paste this where the ad should be.</p>
+            <pre><code id="code"></code></pre>
+            <div class="row"><button type="button" class="main" id="copy">Copy the code</button><a class="button" id="page" target="_blank">Open your advertiser page</a></div>
+            <p class="soft">On your advertiser page, people send a picture, a link and the payment. “Advertise here”, under the ad, leads to it.</p>
+          </div>
+        </section>
+        <section class="split">
+          <div><h2>Ads that wait for you</h2><p class="soft" id="learned" hidden></p></div>
+          <div id="waiting" class="stack" aria-live="polite"></div>
+        </section>
+        <section class="split">
+          <h2>What visitors see</h2>
+          <div class="stack"><iframe id="preview" width="256" height="284" title="Your ad space"></iframe><button type="button" id="remove">Take down the current ad</button></div>
+        </section>
       </div>
+
+      <section class="split" id="settings" hidden>
+        <h2>Settings</h2>
+        <form id="terms">
+          <label class="wide">Website name<input id="name" required maxlength="60" placeholder="Craft Corner" autocomplete="off" /></label>
+          <label>Starting price, test XLM<input id="top" type="number" required min="0.1" max="1000000" step="any" value="50" /></label>
+          <label>Lowest price, test XLM<input id="floor" type="number" required min="0.1" max="1000000" step="any" value="5" /></label>
+          <label>Hours to fall to the lowest price<input id="fall" type="number" required min="0.1" max="8760" step="any" value="48" /></label>
+          <label>Hours each ad is guaranteed<input id="hold" type="number" required min="0" max="120" step="any" value="24" /></label>
+          <fieldset class="wide">
+            <legend>Who decides</legend>
+            <label><input type="radio" name="who" id="person" /><span>Me<small class="soft">Every ad waits for your yes or no.</small></span></label>
+            <label><input type="radio" name="who" id="ai" checked /><span>AI<small class="soft">It decides the clear cases and asks you about the rest.</small></span></label>
+            <div id="aiChoice" class="stack">
+              <select id="which" aria-label="Which AI"></select>
+              <p class="soft">Is yours missing? <a href="./teach.html">Fine-tune our AI</a> with a few pictures, or <a href="./rule.html">train one</a>.</p>
+            </div>
+          </fieldset>
+          <div class="wide"><button class="main" id="save">Create the ad space</button></div>
+        </form>
+      </section>
     </main>
 
     <footer>Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>

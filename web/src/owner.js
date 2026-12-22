@@ -1,24 +1,38 @@
-import { XLM, contractUrl, rules, toBytes } from "./chain.js";
-import { connect, describe } from "./connect.js";
-import { $, AD_BYTES, GENERAL, NO_ALCOHOL, element, failure, held, price, question, queue, reply, ruleChoices, soft, span, tickQuestions, xlm } from "./page.js";
+import { XLM, contractUrl, toBytes } from "./chain.js";
+import { fill, idOf, judgeOf, nameOf, readAis } from "./ais.js";
+import { connect } from "./connect.js";
+import { $, AD_BYTES, current, element, failure, held, price, question, queue, reply, soft, span, tickQuestions, waiting, xlm } from "./page.js";
 
 const HOUR = 3600;
-let me, space;
+let me;
+let ais = {};
+let spaces = [];
 let busy = false;
 const say = (...nodes) => $("message").replaceChildren(...nodes);
 const waitFor = (text) => say(element("p", { className: "busy" }, text));
 
-function lock(on) {
-  busy = on;
-  for (const node of document.querySelectorAll("main button, main input")) node.disabled = on;
-  tick();
+// The address says what the page shows: #new, the number of a space, or nothing for the list.
+const at = () => location.hash.slice(1);
+const open = () => spaces.find(({ number }) => String(number) === at());
+
+function state(space) {
+  const left = held(space);
+  return left ? `The current ad has ${span(left)} left` : `${space.shown ? "Anyone can replace the ad" : "Free"}, for ${price(space).toFixed(1)} test XLM now`;
 }
 
+/** The parts that change every second. */
 function tick() {
+  for (const space of spaces) if (space.line) space.line.textContent = state(space);
+  const space = open();
   if (!space) return;
-  const wait = held(space);
-  $("state").textContent = wait ? `The current ad has ${span(wait)} left.` : `The price now is ${price(space).toFixed(1)} test XLM.`;
+  $("lead").textContent = `${state(space)}.`;
   tickQuestions(space, busy);
+}
+
+function lock(on) {
+  busy = on;
+  for (const node of document.querySelectorAll("main button, main input, main select")) node.disabled = on;
+  tick();
 }
 
 async function act(send, text, done) {
@@ -36,94 +50,142 @@ async function act(send, text, done) {
   }
 }
 
-function choose(rule, taught) {
-  if (taught) return void ($("taught").checked = true);
-  const known = document.querySelector(`[name=rule][value="${rule}"]`);
-  (known ?? $("other")).checked = true;
-  if (known) return;
-  $("number").value = rule;
-  if ($("number").value !== String(rule)) $("number").append(new Option("A rule that expired", rule, true, true));
+function card(space) {
+  const { number, terms, drawn, asks } = space;
+  const id = idOf(terms.judge);
+  space.line = soft(state(space));
+  return element("li", {},
+    drawn ?? element("div", { className: "empty" }, space.shown ? "" : "No ad"),
+    element("div", {}, element("h3", {}, terms.name), space.line, soft(id ? `AI: ${nameOf(ais, id)}` : "You decide"), ...(asks ? [element("p", { className: "soon" }, `${asks} ${asks === 1 ? "ad waits" : "ads wait"} for you`)] : [])),
+    element("a", { className: "button", href: `#${number}` }, "Open"),
+  );
 }
 
-/** Who decides, as the contract stores it. Another rule must exist, with its AI complete. */
-async function chosenRule() {
-  const { value } = document.querySelector("[name=rule]:checked");
-  if (value === "taught") return { rule: GENERAL, taught: true };
-  if (value !== "other") return { rule: Number(value), taught: false };
-  const rule = Number($("number").value);
-  if (!rule) throw new Error("Choose a rule from the list.");
-  await me.read("look", { rule, ad: toBytes(new Uint8Array(AD_BYTES)) }); // Fails if part of its AI is missing.
-  return { rule, taught: false };
-}
-
-function fill({ terms }) {
-  $("name").value = String(terms.name);
-  $("top").value = Number(terms.top) / XLM;
-  $("floor").value = Number(terms.floor) / XLM;
-  $("fall").value = Number(terms.fall) / HOUR;
-  $("hold").value = Number(terms.hold) / HOUR;
-  choose(terms.rule, terms.taught);
-}
-
-async function refresh() {
-  const who = describe(me);
-  const owner = me.address;
-  try {
-    space = await me.read("space", { owner });
-  } catch (error) {
-    if (!/no ad space/.test(error.message)) throw error;
-  }
-  $("who").textContent = await who;
-  $("space").hidden = false;
-  if (!space) return;
-  const [waiting, { fits, other }] = await Promise.all([queue(me, owner, space), me.read("taste", { owner, rule: GENERAL })]);
-  const { taught } = space.terms;
-  $("learned").hidden = !taught;
-  $("learned").textContent = `The contract has learned from ${fits.count} that fit and ${other.count} that don’t. Each answer below teaches it one more.`;
-  const embed = new URL(`./embed.html?owner=${owner}`, location.href);
-  $("lead").textContent = `${space.terms.name} has an ad space. Each payment goes to your account.`;
-  $("save").textContent = "Save the terms";
-  $("code").textContent = `<iframe src="${embed}"\n  width="256" height="284" style="border:0" title="Advertisement"></iframe>`;
-  $("page").href = `./space.html?owner=${owner}`;
-  $("preview").src = embed;
-  $("remove").hidden = !space.shown;
-  $("opened").hidden = false;
-  const answer = (one) => (yes) => act(() => reply(me, one, yes), "Sending your answer", (yes ? "The ad is up, and you were paid." : `${xlm(one.paid)} XLM went back to the advertiser.`) + (space.terms.taught ? " The contract learned from your answer." : ""));
-  $("waiting").replaceChildren(...(waiting.length ? waiting.map((one) => question(one, answer(one))) : [soft("No ads are waiting. When the AI isn’t sure about one, it shows up here.")]));
+function draw() {
+  const space = open();
+  const making = at() === "new";
+  $("list").hidden = !!space || making;
+  $("back").hidden = !space && !making;
+  $("opened").hidden = !space;
+  $("settings").hidden = !space && !making;
+  $("title").textContent = space ? space.terms.name : making ? "New ad space" : "Ad spaces";
+  $("lead").textContent = making ? "Choose your prices and who decides. Then you get the code for your website." : "An ad space is a place on your website that advertisers pay for. Create one, then paste its code into your page.";
+  $("spaces").replaceChildren(...spaces.map(card));
+  $("none").hidden = spaces.length > 0;
   tick();
 }
 
-$("terms").onsubmit = (event) => {
-  event.preventDefault();
+/** The code, the current ad and the questions of one space. */
+async function drawOpen(space) {
+  const { number, terms, shown } = space;
+  const address = new URL(`./embed.html?owner=${me.address}&space=${number}`, location.href);
+  $("code").textContent = `<iframe src="${address}"\n  width="256" height="284" style="border:0" title="Advertisement"></iframe>`;
+  $("page").href = `./space.html?owner=${me.address}&space=${number}`;
+  $("preview").src = address;
+  $("remove").hidden = !shown;
+  const { tag, values } = terms.judge;
+  const [asks, taste] = await Promise.all([queue(me, me.address, number, space), tag === "Taste" ? me.read("taste", { owner: me.address, taste: values[0] }).catch(() => null) : null]);
+  if (open() !== space) return;
+  $("learned").hidden = !taste;
+  if (taste) $("learned").textContent = `“${taste.name}” has learned from ${taste.fits.count} that fit and ${taste.other.count} that don’t. Each answer teaches it one more.`;
+  const answer = (one) => (yes) => act(() => reply(me, number, one, yes), "Sending your answer", (yes ? "The ad is up, and you were paid." : `${xlm(one.paid)} XLM went back to the advertiser.`) + (taste ? " The AI learned from your answer." : ""));
+  $("waiting").replaceChildren(...(asks.length ? asks.map((one) => question(one, answer(one))) : [soft("No ads are waiting. When the AI isn’t sure about one, it shows up here.")]));
+  tick();
+}
+
+/** Pictures and waiting ads for the list. */
+const details = async (space) => {
+  const [up, asks] = await Promise.all([space.shown ? current(me, me.address, space.number) : null, waiting(me, me.address, space.number, space)]);
+  Object.assign(space, { drawn: up?.up && up.drawn, asks: asks.length });
+};
+
+async function refresh() {
+  const count = await me.read("spaces", { owner: me.address });
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
+  spaces = await Promise.all(numbers.map(async (number) => ({ number, ...(await me.read("space", { owner: me.address, space: number })) })));
+  draw();
+  if (open()) return drawOpen(open());
+  await Promise.all(spaces.map(details));
+  if (!open()) draw();
+}
+
+function choose(id) {
+  $(id ? "ai" : "person").checked = true;
+  if (id && ![...$("which").options].some(({ value }) => value === id)) $("which").append(new Option("An AI that isn’t stored any more", id));
+  if (id) $("which").value = id;
+  $("aiChoice").hidden = !id;
+}
+
+/** Fills the form for the space in the address. */
+function fillForm() {
+  const space = open();
+  $("terms").reset();
+  $("save").textContent = space ? "Save the changes" : "Create the ad space";
+  if (!space) return choose(new URLSearchParams(location.search).get("ai") ?? $("which").options[0].value);
+  const { name, top, floor, fall, hold, judge } = space.terms;
+  Object.assign($("name"), { value: name });
+  $("top").value = Number(top) / XLM;
+  $("floor").value = Number(floor) / XLM;
+  $("fall").value = Number(fall) / HOUR;
+  $("hold").value = Number(hold) / HOUR;
+  choose(idOf(judge));
+}
+
+/** What the form says, as the contract stores it. */
+async function formTerms() {
   const n = (id) => Number($(id).value);
-  if (n("floor") > n("top")) return say(failure(new Error("The lowest price must not be above the starting price.")));
-  const terms = {
+  const judge = judgeOf($("ai").checked && $("which").value);
+  if (judge.tag === "Rule") await me.read("look", { rule: judge.values[0], ad: toBytes(new Uint8Array(AD_BYTES)) }); // Fails if part of its AI is missing.
+  return {
     name: $("name").value.trim(),
     top: BigInt(Math.round(n("top") * XLM)),
     floor: BigInt(Math.round(n("floor") * XLM)),
     fall: BigInt(Math.round(n("fall") * HOUR)),
     hold: BigInt(Math.round(n("hold") * HOUR)),
+    judge,
   };
-  act(async () => me.send("open", { owner: me.address, terms: { ...terms, ...(await chosenRule()) } }), space ? "Saving the terms" : "Opening your ad space", space ? "Saved. The price starts from the top again." : "Your ad space is open. Copy the code below into your website.");
+}
+
+$("terms").onsubmit = (event) => {
+  event.preventDefault();
+  if (Number($("floor").value) > Number($("top").value)) return say(failure(new Error("The lowest price must not be above the starting price.")));
+  const owner = me.address;
+  const space = open();
+  if (space) return act(async () => me.send("change", { owner, space: space.number, terms: await formTerms() }), "Saving the changes", "Saved. The price starts from the top again.");
+  act(
+    async () => {
+      const { value } = await me.send("open", { owner, terms: await formTerms() });
+      history.replaceState(null, "", `./owner.html#${value}`);
+      $("save").textContent = "Save the changes";
+      scrollTo(0, 0);
+    },
+    "Creating your ad space",
+    "Your ad space is ready. Copy the code below into your website.",
+  );
 };
-$("number").onchange = () => ($("other").checked = true);
-$("remove").onclick = () => act(() => me.send("remove", { owner: me.address }), "Taking the ad down", "The ad is down. The payment stays with you.");
+$("person").onchange = $("ai").onchange = () => ($("aiChoice").hidden = !$("ai").checked);
+$("remove").onclick = () => act(() => me.send("remove", { owner: me.address, space: open().number }), "Taking the ad down", "The ad is down. The payment stays with you.");
 $("copy").onclick = async () => {
   await navigator.clipboard.writeText($("code").textContent);
   $("copy").textContent = "Copied";
   setTimeout(() => ($("copy").textContent = "Copy the code"), 2000);
+};
+window.onhashchange = async () => {
+  if (!me) return;
+  say();
+  fillForm();
+  scrollTo(0, 0);
+  await refresh().catch((error) => say(failure(error)));
 };
 
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
 connect(
   async (party) => {
     me = party;
-    ruleChoices($("number"), await rules(), [NO_ALCOHOL, GENERAL]); // Both have their own option.
+    ais = await readAis(me.address);
+    fill($("which"), ais);
     await refresh();
-    if (space) fill(space);
-    const from = new URLSearchParams(location.search); // From “Use it in my ad space”.
-    const wanted = Number(from.get("rule"));
-    if (wanted > 0 || from.has("taught")) choose(wanted, from.has("taught"));
+    fillForm();
     say();
   },
   (error) => say(failure(error)),

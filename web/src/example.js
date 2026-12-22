@@ -1,8 +1,10 @@
 import { XLM, account, contractUrl, toBytes, txUrl } from "./chain.js";
-import { $, NO_ALCOHOL, chooser, current, element, failure, offer, price, question, queue, reply, samples, soft, tickQuestions, verdict, verdictName, xlm } from "./page.js";
+import { $, NO_ALCOHOL, chooser, current, element, failure, offer, price, question, queue, reply, ruleOf, samples, soft, tickQuestions, verdict, verdictName, xlm } from "./page.js";
 
+const AI = { tag: "Rule", values: [NO_ALCOHOL] };
 // Ten minutes from 50 to 5 XLM, and no guaranteed time, so a visitor can try every ad.
-const TERMS = { name: "Craft Corner", top: BigInt(50 * XLM), floor: BigInt(5 * XLM), fall: 600n, hold: 0n, rule: NO_ALCOHOL, taught: false };
+const TERMS = { name: "Craft Corner", top: BigInt(50 * XLM), floor: BigInt(5 * XLM), fall: 600n, hold: 0n, judge: AI };
+const SPACE = 1; // The owner's first space.
 let buyer, owner, space;
 let busy = false;
 
@@ -16,15 +18,15 @@ function tick() {
 }
 
 async function refresh() {
-  space = await owner.read("space", { owner: owner.address });
-  const [{ up, drawn }, mine, theirs, waiting] = await Promise.all([current(owner, owner.address), buyer.balance(), owner.balance(), queue(owner, owner.address, space)]);
+  space = await owner.read("space", { owner: owner.address, space: SPACE });
+  const [{ up, drawn }, mine, theirs, waiting] = await Promise.all([current(owner, owner.address, SPACE), buyer.balance(), owner.balance(), queue(owner, owner.address, SPACE, space)]);
   $("ad").replaceChildren(drawn);
   $("money-buyer").textContent = xlm(mine);
   $("money-owner").textContent = xlm(theirs);
   $("money-held").textContent = xlm(waiting.reduce((sum, one) => sum + one.paid, 0));
-  $("ai").checked = space.terms.rule !== 0;
+  $("ai").checked = ruleOf(space) !== 0;
   $("remove").hidden = !up;
-  const answer = (one) => (yes) => act(() => reply(owner, one, yes), yes ? "The owner said yes" : "The owner said no", () => $("result").replaceChildren());
+  const answer = (one) => (yes) => act(() => reply(owner, SPACE, one, yes), yes ? "The owner said yes" : "The owner said no", () => $("result").replaceChildren());
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((one) => question(one, answer(one))) : [soft("No ads are waiting for an answer.")]));
   tick();
 }
@@ -49,7 +51,7 @@ async function act(send, label, done) {
     await refresh();
   } catch (error) {
     $("result").replaceChildren(failure(error));
-    $("ai").checked = space ? space.terms.rule !== 0 : true;
+    $("ai").checked = space ? ruleOf(space) !== 0 : true;
   } finally {
     lock(false);
     tick();
@@ -62,19 +64,19 @@ $("offer").onclick = () => {
   $("result").replaceChildren(element("p", { className: "busy" }, "The contract is looking at the ad"));
   act(
     () => {
-      ({ rule } = space.terms);
-      return offer(buyer, owner.address, space, toBytes(ad), "https://example.com");
+      rule = ruleOf(space);
+      return offer(buyer, owner.address, SPACE, space, toBytes(ad), "https://example.com");
     },
     ({ value }) => `${name}: ${verdictName(value, rule).toLowerCase()}`,
     ({ value, score }) => verdict(value, rule, score),
   );
 };
-$("ai").onchange = ({ target }) => act(() => owner.send("set_rule", { owner: owner.address, rule: target.checked ? NO_ALCOHOL : 0, taught: false }), target.checked ? "The owner turned the AI on" : "The owner turned the AI off");
-$("remove").onclick = () => act(() => owner.send("remove", { owner: owner.address }), "The owner took the ad down", () => $("result").replaceChildren());
+$("ai").onchange = ({ target }) => act(() => owner.send("set_judge", { owner: owner.address, space: SPACE, judge: target.checked ? AI : { tag: "Owner" } }), target.checked ? "The owner turned the AI on" : "The owner turned the AI off");
+$("remove").onclick = () => act(() => owner.send("remove", { owner: owner.address, space: SPACE }), "The owner took the ad down", () => $("result").replaceChildren());
 
 async function prepare() {
   [buyer, owner] = await Promise.all([account("buyer"), account("owner")]);
-  const open = await owner.read("space", { owner: owner.address }).catch(() => null);
+  const open = await owner.read("spaces", { owner: owner.address });
   if (!open) await owner.send("open", { owner: owner.address, terms: TERMS });
   await refresh();
   $("ai").disabled = false;

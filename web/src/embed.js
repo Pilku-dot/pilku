@@ -1,17 +1,18 @@
 // The ad on someone's website. It asks the ledger which ad is up and reads its picture from the
 // transaction that brought it. Uses no library, so the page it sits on stays fast.
 import deployment from "./deployment.json" with { type: "json" };
-import { addressValue, ask, findPicture, fromBase64, inside, number, toBase64 } from "./find.js";
+import { addressValue, ask, findPicture, fromBase64, inside, number, numberValue, toBase64 } from "./find.js";
 
 const SIDE = 128;
 
-/** The ledger's name for the stored item `Ad(owner)`, written as XDR. */
-const ledgerKey = (owner) => [
+/** The ledger's name for the stored item `Ad(owner, space)`, written as XDR. */
+const ledgerKey = (owner, space) => [
   ...number(6), // contract data
   ...number(1), ...inside(deployment.contract),
-  ...number(16), ...number(1), ...number(2), // a list of two values
+  ...number(16), ...number(1), ...number(3), // a list of three values
   ...number(15), ...number(2), 65, 100, 0, 0, // the symbol "Ad"
   ...addressValue(owner),
+  ...numberValue(space),
   ...number(0), // temporary storage
 ];
 
@@ -37,16 +38,16 @@ function decode(bytes) {
   return value();
 }
 
-async function current(owner) {
-  const key = ledgerKey(owner);
+async function current(owner, space) {
+  const key = ledgerKey(owner, space);
   const { entries, latestLedger } = await ask("getLedgerEntries", { keys: [toBase64(key)] });
   if (!entries?.length || entries[0].liveUntilLedgerSeq < latestLedger) return null;
   return decode(fromBase64(entries[0].xdr).subarray(key.length + 4)); // The entry repeats the key after 4 extra bytes.
 }
 
-async function show(owner) {
-  const ad = await current(owner);
-  const pixels = ad && (await findPicture(owner, ad));
+async function show(owner, space) {
+  const ad = await current(owner, space);
+  const pixels = ad && (await findPicture(owner, space, ad));
   const place = document.getElementById("ad");
   if (!pixels) {
     place.textContent = ad ? "" : "This ad space is free";
@@ -63,8 +64,10 @@ async function show(owner) {
   if (ad.link.startsWith("https://")) place.href = ad.link;
 }
 
-const owner = new URLSearchParams(location.search).get("owner") ?? "";
+const given = new URLSearchParams(location.search);
+const owner = given.get("owner") ?? "";
+const space = Number(given.get("space") ?? 1);
 if (/^[GC][A-Z2-7]{55}$/.test(owner)) {
-  document.getElementById("space").href = `./space.html?owner=${owner}`;
-  show(owner).catch(() => show(owner)).catch(() => {});
+  document.getElementById("space").href = `./space.html?owner=${owner}&space=${space}`;
+  show(owner, space).catch(() => show(owner, space)).catch(() => {});
 }

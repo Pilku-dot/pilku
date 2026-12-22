@@ -1,4 +1,4 @@
-// Three parties in real browsers: an owner opens a space, their website shows it with the
+// Three parties in real browsers: an owner opens two spaces, their website shows it with the
 // pasted code, and an advertiser takes it.
 //   CHROME=<path to chrome> node tools/site.browser.mjs [address] [folder for pictures]
 import assert from "node:assert/strict";
@@ -36,15 +36,15 @@ try {
   // The home page leads to the owner's page.
   await owner.goto(url);
   await picture(owner, "home");
-  await owner.getByRole("link", { name: "Open your ad space" }).click();
+  await owner.getByRole("link", { name: "Create an ad space" }).click();
   await press(owner, "Try as a guest");
   await owner.locator("#name").fill("Paper Boats");
   await picture(owner, "owner-new");
-  await press(owner, "Open my ad space");
-  await says(owner, "Your ad space is open.");
+  await press(owner, "Create the ad space");
+  await says(owner, "Your ad space is ready.");
   await press(owner, "Copy the code");
   pasted = await owner.evaluate(() => navigator.clipboard.readText());
-  assert.match(pasted, /^<iframe src=".*embed.html\?owner=G[A-Z2-7]{55}"/);
+  assert.match(pasted, /^<iframe src=".*embed.html\?owner=G[A-Z2-7]{55}&space=1"/);
 
   // The website shows a free space. "Advertise here" leads to the advertiser page.
   await visitor.goto(address);
@@ -76,8 +76,27 @@ try {
   assert.equal(await frame.locator("#ad").getAttribute("href"), "https://example.com/lemonade");
   await picture(visitor, "website");
 
-  // The owner frees the space and says yes to the coffee.
-  await owner.reload();
+  // The list shows both: a second space has its own terms, and no ad.
+  await owner.getByRole("link", { name: "All ad spaces" }).click();
+  await owner.locator("#spaces canvas").waitFor(slow);
+  await says(owner, "1 ad waits for you");
+  await owner.getByRole("link", { name: "Create an ad space" }).click();
+  await owner.locator("#name").fill("Garden Notes");
+  await owner.locator("#top").fill("80");
+  await owner.locator("#person").check();
+  await press(owner, "Create the ad space");
+  await says(owner, "Your ad space is ready.");
+  assert.match(owner.url(), /#2$/);
+  await owner.getByRole("link", { name: "All ad spaces" }).click();
+  await owner.locator("#spaces li").nth(1).waitFor(slow);
+  await owner.locator("#spaces canvas").waitFor(slow);
+  assert.match(await owner.locator("#spaces li").nth(1).innerText(), /Garden Notes[\s\S]*You decide/);
+  await picture(owner, "owner-list");
+  await visitor.goto(await owner.locator("#spaces li").nth(1).getByRole("link").getAttribute("href").then(() => owner.evaluate(() => new URL(document.querySelector("#page").href).href.replace("space.html", "embed.html").replace(/space=\d+$/, "space=2"))));
+  await visitor.getByText("This ad space is free").waitFor(slow);
+
+  // The owner frees the first space and says yes to the coffee.
+  await owner.locator("#spaces li").first().getByRole("link", { name: "Open" }).click();
   await says(owner, "Someone offers");
   assert.equal(await owner.locator("#name").inputValue(), "Paper Boats");
   assert.ok(await owner.getByRole("button", { name: "Yes, put it up" }).isDisabled());
@@ -86,15 +105,17 @@ try {
   await says(owner, "The ad is down.");
   await press(owner, "Yes, put it up");
   await says(owner, "The ad is up, and you were paid.");
-  await visitor.reload();
-  await visitor.waitForFunction(() => true);
+  await visitor.goto(address);
   await frame.locator('#ad[href="https://example.com/coffee"]').waitFor(slow);
 
   // New terms: the owner decides on everything, with no guaranteed time.
   await owner.locator("#hold").fill("0");
-  await owner.getByRole("radio", { name: "I decide on every ad." }).check();
-  await press(owner, "Save the terms");
+  await owner.locator("#person").check();
+  await press(owner, "Save the changes");
   await says(owner, "Saved.");
+  await owner.reload();
+  await owner.locator("#person:checked").waitFor(slow);
+  assert.equal(await owner.locator("#hold").inputValue(), "0");
 
   // A link without a space, and a small screen.
   await visitor.goto(new URL("space.html", url).href);

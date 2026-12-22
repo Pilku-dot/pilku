@@ -43,6 +43,9 @@ export function inside(address) {
 /** An address as the ledger writes it. */
 export const addressValue = (address) => [...number(18), ...(address[0] === "C" ? number(1) : [...number(0), ...number(0)]), ...inside(address)];
 
+/** A u32 as the ledger writes it. */
+export const numberValue = (n) => [...number(3), ...number(n)];
+
 /** The picture inside a transaction, if its SHA-256 is the right one. */
 async function matching(transaction, sha256) {
   const view = new DataView(transaction.buffer);
@@ -55,10 +58,10 @@ async function matching(transaction, sha256) {
 }
 
 /** The picture of an ad, or null if public servers no longer keep its transaction. */
-export async function findPicture(owner, { picture, ledger }) {
+export async function findPicture(owner, space, { picture, ledger }) {
   const { oldestLedger } = await ask("getHealth");
   if (ledger < oldestLedger) return null;
-  const filters = [{ type: "contract", contractIds: [deployment.contract], topics: [["*", toBase64(addressValue(owner))]] }];
+  const filters = [{ type: "contract", contractIds: [deployment.contract], topics: [["*", toBase64(addressValue(owner)), toBase64(numberValue(space))]] }];
   const { events } = await ask("getEvents", { startLedger: ledger, endLedger: ledger + 1, filters });
   for (const hash of new Set(events.map(({ txHash }) => txHash))) {
     const { envelopeXdr } = await ask("getTransaction", { hash });
