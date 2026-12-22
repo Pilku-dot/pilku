@@ -1,5 +1,7 @@
 {
-  "network": "testnet",
-  "contract": "CC467MSMMAHEIGAOU5LGJKTO2D4L2VKRBOLYGTBUIFIAWHYPYSYM6F6T",
-  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  "contract": "CDWWRIX6JRWSB4ADCC4N7G4ON4P3M44RODZMQTB4XCLWL5WUVDIDOCPT",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "passphrase": "Test SDF Network ; September 2015",
+  "faucet": "https://friendbot.stellar.org",
+  "explorer": "https://stellar.expert/explorer/testnet"
 }

@@ -6,5 +6,5 @@ test_snapshots/
 .env*
 .secrets/
 # Working notes
-AGENTS.md
-docs/TASKS.md
+/AGENTS.md
+/docs/

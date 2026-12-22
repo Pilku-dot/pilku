@@ -5,7 +5,7 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2000,
-    rollupOptions: { input: ["index.html", "example.html"] },
+    rollupOptions: { input: "index.html" },
   },
-  server: { fs: { allow: [".", "../fixtures"] } },
+  server: { fs: { allow: ["."] } },
 });

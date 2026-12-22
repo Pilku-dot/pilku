@@ -4,83 +4,84 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pilku</title>
-    <meta name="description" content="Enlarge a photo with an AI and check the work before the provider gets paid." />
+    <meta name="description" content="An ad space that looks at each ad. A contract on Stellar refuses alcohol and takes payment only for ads that go up." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
   </head>
   <body>
     <header class="top">
       <strong>Pilku</strong>
-      <nav>
-        <a href="./example.html">Worked example</a>
-        <a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a>
-      </nav>
+      <a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a>
     </header>
 
     <main>
       <section class="intro">
-        <h1>Enlarge your photo 3×</h1>
-        <p>
-          You pay a provider to do it with an AI. A Stellar contract holds your payment while you check
-          that they really used that AI. If they didn’t, you get your money back.
-        </p>
+        <h1>An ad space that refuses alcohol ads</h1>
+        <p>A contract on Stellar looks at each ad with a small AI. If the ad is fine, it goes up and the website is paid. If it shows alcohol, nobody pays.</p>
       </section>
 
-      <section class="bench">
-        <figure class="film" id="frame">
-          <div class="edge"><span id="name">Your photo</span><span id="size"></span></div>
-          <div class="drop" id="drop">
-            <p class="hint">Drop a photo here</p>
-            <button type="button" class="main" id="choose">Choose a photo</button>
-            <button type="button" class="link" id="sample">Use a sample photo</button>
-            <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
+      <div class="bench">
+        <section class="site" aria-label="Example website">
+          <div class="bar"><i></i><i></i><i></i><span>Example website</span></div>
+          <div class="page">
+            <div class="story">
+              <h2>Craft Corner</h2>
+              <p>Paper, glue and glitter for kids</p>
+              <div class="cut" aria-hidden="true"><b></b><b></b><b></b></div>
+              <h3>Make a paper boat</h3>
+              <p>Fold a sheet in half, turn down the corners and pull the sides apart. It floats for about ten minutes.</p>
+            </div>
+            <figure class="spot">
+              <div id="ad"><span>This ad space is free</span></div>
+              <figcaption><b id="price">—</b><span id="falls">Making two test accounts, about 10 seconds</span></figcaption>
+            </figure>
           </div>
-          <div class="compare" id="compare" hidden>
-            <canvas id="after" aria-label="The delivered photo"></canvas>
-            <canvas id="before" aria-label="Your original photo"></canvas>
-            <svg id="marks" aria-hidden="true"></svg>
-            <div class="seam" aria-hidden="true"></div>
-          </div>
-          <label class="slide" id="slide" hidden>
-            <span>Original</span>
-            <input type="range" id="split" min="0" max="100" value="50" aria-label="Compare the original with the delivery" />
-            <span>Delivered</span>
-          </label>
-        </figure>
+        </section>
 
-        <div class="panel">
-          <dl class="money" aria-label="Balances in test XLM">
-            <div><dt>You</dt><dd id="money-buyer">—</dd></div>
-            <div class="held"><dt>Contract</dt><dd id="money-held">0</dd></div>
-            <div><dt>Provider</dt><dd id="money-provider">—</dd></div>
-          </dl>
-          <div id="step" aria-live="polite"></div>
-          <section id="loupe" class="loupe" hidden></section>
+        <section class="panel">
+          <h2>Put an ad here</h2>
+          <div class="ads" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
+          <button type="button" class="main" id="offer">Offer this ad</button>
+          <div id="result" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <dl class="money" aria-label="Balances in test XLM">
+        <div><dt>You, the advertiser</dt><dd id="money-buyer">—</dd></div>
+        <div><dt>Waiting in the contract</dt><dd id="money-held">0</dd></div>
+        <div><dt>The website’s owner</dt><dd id="money-owner">—</dd></div>
+      </dl>
+
+      <section class="owner">
+        <div>
+          <h2>The owner’s side</h2>
+          <p class="soft">In this demo you play both people.</p>
+        </div>
+        <div>
+          <label class="switch"><input type="checkbox" id="ai" checked disabled /><span>Let the AI decide the clear cases</span></label>
+          <div id="waiting" aria-live="polite"></div>
+          <button type="button" id="remove" hidden>Take down the current ad</button>
         </div>
       </section>
 
-      <section id="record" class="record" hidden>
-        <h2>Your transactions</h2>
-        <ol id="log"></ol>
+      <section class="notes">
+        <h2>What to know</h2>
+        <ul>
+          <li>The AI runs inside the contract, in the same transaction as the payment. The page shows the exact pixels the contract saw.</li>
+          <li>It makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner.</li>
+          <li>It can’t read. An ad that only says “beer” can go up, so the owner can always take an ad down.</li>
+          <li>Everything here uses test money. Ads you offer, even refused ones, become public on the test network, so don’t upload private pictures.</li>
+          <li>An ad stays up for about a week at most. Someone else can take the space sooner by paying the price.</li>
+        </ul>
       </section>
 
-      <section class="notes">
-        <h2>How the check works</h2>
-        <p>
-          Your browser runs the agreed AI on a few single pixels instead of the whole photo. If one is
-          wrong, the <a id="contract" target="_blank" rel="noreferrer">contract</a> calculates the same
-          pixel from your original and decides. The <a href="./example.html">worked example</a> shows this
-          on an order of 20 photos.
-        </p>
-        <h2>What to know</h2>
-        <p>
-          The provider here is a test provider that runs in your browser and cheats about half the time on
-          purpose. Payments use test money. Pilku checks brightness, which is what the AI produces. Color is
-          enlarged the ordinary way. Photos over <span id="max"></span> pixels are reduced first.
-        </p>
+      <section id="record" class="owner" hidden>
+        <h2>Transactions</h2>
+        <ol id="log"></ol>
       </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot.</footer>
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
