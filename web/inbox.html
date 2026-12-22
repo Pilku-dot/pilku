@@ -30,7 +30,7 @@
       </section>
 
       <section class="split">
-        <div><h2>Make yours</h2><p class="soft">Pilku doesn’t have a page for this yet. A coding agent can build it for you with our guide.</p></div>
+        <div><h2>Make yours</h2><p class="soft">Pilku doesn’t have a page for this yet. A coding agent can build it for you, or you can follow the documentation.</p></div>
         <ol class="steps">
           <li>
             <h3>Choose the AI that will filter</h3>
@@ -39,15 +39,15 @@
             <p id="none" hidden>You haven’t fine-tuned any yet. <a href="./teach.html">Fine-tune our AI</a> with pictures of what you want to receive.</p>
           </li>
           <li>
-            <h3>Copy this text</h3>
+            <h3>Copy the instructions for your agent, or follow the documentation</h3>
             <fieldset>
               <label><input type="radio" name="where" id="fresh" checked /><span>I want a new inbox</span></label>
               <label><input type="radio" name="where" id="mine" /><span>I already have a contract and want to add the filter</span></label>
             </fieldset>
             <pre class="wrap"><code id="prompt"></code></pre>
-            <div class="row"><button type="button" class="main" id="copy">Copy the text</button><a class="button" href="./inbox-guide.md" target="_blank">Read the guide</a></div>
+            <div class="row either"><button type="button" class="main" id="copy">Copy instructions for agent</button><span class="soft">or</span><a class="button" id="docs" href="https://github.com/Pilku-dot/pilku/blob/main/web/public/inbox-guide.md" target="_blank" rel="noopener">Follow the documentation</a></div>
           </li>
-          <li><h3>Paste it into your coding agent</h3><p id="place"></p></li>
+          <li><h3>If you use an agent, paste them there</h3><p id="place"></p></li>
         </ol>
       </section>
       <div id="message" class="message" aria-live="polite"></div>

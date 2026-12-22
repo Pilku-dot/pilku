@@ -20,8 +20,9 @@ function draw() {
     "Ask me before you put anything on the network. Never ask me for a secret key or recovery words.",
   ].join("\n");
   $("place").textContent = add
-    ? "Open Claude Code, Codex, Cursor or a similar agent in your contract’s folder, and paste the text. It adds the question to your contract and asks you before publishing anything."
-    : "Open Claude Code, Codex, Cursor or a similar agent in an empty folder, and paste the text. It writes the contract and the page, and asks you before publishing anything.";
+    ? "Open Claude Code, Codex, Cursor or a similar agent in your contract’s folder, and paste the instructions. It adds the question to your contract and asks you before publishing anything."
+    : "Open Claude Code, Codex, Cursor or a similar agent in an empty folder, and paste the instructions. It writes the contract and the page, and asks you before publishing anything.";
+  $("docs").hash = add ? "part-b-add-the-filter-to-a-contract" : "part-a-a-new-inbox";
   $("copy").disabled = !taste;
 }
 
@@ -29,7 +30,7 @@ $("which").onchange = $("fresh").onchange = $("mine").onchange = draw;
 $("copy").onclick = async () => {
   await navigator.clipboard.writeText($("prompt").textContent);
   $("copy").textContent = "Copied";
-  setTimeout(() => ($("copy").textContent = "Copy the text"), 2000);
+  setTimeout(() => ($("copy").textContent = "Copy instructions for agent"), 2000);
 };
 if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false });
 draw();
