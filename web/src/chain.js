@@ -9,8 +9,8 @@ export const XLM = 10_000_000; // One XLM in its smallest unit.
 const BIDS = ["100000", "1000000", "10000000"];
 const { contract: contractId, rpc: rpcUrl, passphrase: networkPassphrase, faucet, explorer } = deployment;
 const options = { allowHttp: rpcUrl.startsWith("http://localhost") };
-// Without a limit, one broken connection would leave the page waiting forever. On busy days the
-// public server needs up to 15 seconds to run the AI.
+// Without a limit, one broken connection would leave the page waiting forever. An ad is
+// 65 KB to send, which took up to 15 seconds on a connection that lost 8% of its data.
 const server = new rpc.Server(rpcUrl, { ...options, timeout: 16000 });
 
 export const contractUrl = explorer && `${explorer}/contract/${contractId}`;
