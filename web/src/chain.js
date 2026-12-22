@@ -1,5 +1,5 @@
 // Talks to the contract, with a test account made here or with the Varial wallet.
-import { Keypair, contract, rpc } from "@stellar/stellar-sdk";
+import { Address, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import deployment from "./deployment.json" with { type: "json" };
 
@@ -73,6 +73,23 @@ class Party {
     return result?.unwrap ? result.unwrap() : result;
   }
 
+  /** Keeps a rule and its AI for 30 more days. Stellar lets any account do this. */
+  async renew(rule) {
+    const from = await steady(() => server.getAccount(this.address));
+    const data = new SorobanDataBuilder().setReadOnly(ruleKeys(rule)).build();
+    const plain = new TransactionBuilder(from, { fee: BIDS[1], networkPassphrase })
+      .addOperation(Operation.extendFootprintTtl({ extendTo: MONTH }))
+      .setSorobanData(data)
+      .setTimeout(60)
+      .build();
+    const ready = await steady(() => server.prepareTransaction(plain));
+    const { signedTxXdr } = await this.client.options.signTransaction(ready.toXDR(), { networkPassphrase });
+    const { hash } = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
+    const done = await arrival([hash], 60000);
+    if (done?.status !== "SUCCESS") throw new Error("Stellar didn’t complete this request. Try again.");
+    return { hash };
+  }
+
   /** Signs and sends one call. Returns its value and transaction hash. */
   async send(method, args) {
     const hashes = [];
@@ -101,15 +118,28 @@ class Party {
   }
 }
 
+const MONTH = 30 * 17280; // Ledgers, one every five seconds. The same as KEEP in the contract.
+const number = (n) => xdr.ScVal.scvU32(n);
+const stored = (name, ...values) =>
+  xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: new Address(contractId).toScAddress(),
+      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), ...values.map(number)]),
+      durability: xdr.ContractDataDurability.persistent,
+    }),
+  );
+const ruleKeys = (rule) => [stored("Rule", rule), ...[0, 1, 2].map((part) => stored("Model", rule, part))];
+
 /**
- * Asks again if the connection fails. Only for requests that change nothing. The library also says
- * “Account not found” when a request for the account fails.
+ * Asks again if the connection fails or the server is too busy. Only for requests that change
+ * nothing. A no from the contract is an answer, not a failure, so it doesn't come through here.
  */
 async function steady(ask, tries = 3) {
   try {
     return await ask();
   } catch (error) {
-    if (tries === 1 || !/fetch|timeout|network|account not found/i.test(error.message)) throw error;
+    if (tries === 1) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     return steady(ask, tries - 1);
   }
 }

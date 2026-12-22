@@ -24,6 +24,24 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
 
 3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, a link and the payment.
 
+## Use your own rule
+
+You don't need a contract of your own. You add your AI to this one, and it gets a number.
+
+1. Describe the rule in a text file and train its AI with the scripts in [tools/training](tools/training). This needs an NVIDIA graphics card.
+2. Add the two files it makes on [Your own rule](https://pilku.vercel.app/rule.html), and try it there with a few pictures.
+3. In **Your ad space**, choose **Another rule** and write its number. The code on your website stays the same.
+
+Rule 2, "Only dogs and cats", was made this way. Its files are in [model/only-dogs-and-cats](model/only-dogs-and-cats). Downloading the photos and training took about 25 minutes with an RTX 4080. This is what it did with 3,700 photos it never saw, in made-up ads:
+
+| What the photo shows | Goes up | Waits for the owner | Refused |
+|---|---:|---:|---:|
+| A dog or a cat (1,500) | 68.1% | 26.2% | 5.7% |
+| Other animals (700) | 12.9% | 43.0% | 44.1% |
+| Other things (1,500) | 4.1% | 32.6% | 63.3% |
+
+Storing an AI costs about 60 test XLM and lasts 30 days. Any account can renew a rule on the same page.
+
 ## Run it
 
 You need Node.js 22 or newer and an internet connection. No wallet or key is needed.
@@ -75,11 +93,11 @@ An ad's picture stays in the contract for about a week, then the ledger deletes 
 
 ### Rules are data
 
-The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. Its structure is code. The 149,604 bytes it learned are data, stored in three parts under a rule's number. Rule 1 is "No alcohol", and it is the only one today.
+The [AI](contract/src/model.rs) uses whole numbers only, so every computer on the network gets the same score. Its structure is code. The 149,604 bytes it learned are data, stored in three parts under a rule's number. Rule 1 is "No alcohol" and rule 2 is "Only dogs and cats".
 
-`add_rule` registers another AI with a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it. A test runs a second AI in the same contract.
+`add_rule` registers another AI with a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it.
 
-A new AI must have the same structure and size. An offer already needs about 308 of the 400 million instructions Stellar allows in a transaction, so large models don't fit. We made ours by letting a large open model teach a small one. The same scripts could make others, such as "Only pet food". We haven't tried that.
+A new AI must have the same structure and size. An offer already needs about 308 of the 400 million instructions Stellar allows in a transaction, so large models don't fit. We made ours by letting a large open model teach a small one.
 
 ## How often the AI is right
 
@@ -107,7 +125,7 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 cd contract && cargo test
 ```
 
-These use Chrome or Chromium. The first one opens a space, pastes its code into a website on another address and buys the ad. The second walks through the example.
+These use Chrome or Chromium. The first one opens a space, pastes its code into a website on another address and buys the ad. The second walks through the example. The third adds a second rule and uses it in a space.
 
 ```bash
 cd web && npm run build && (npm run preview &) && sleep 3
@@ -121,13 +139,17 @@ CHROME=/path/to/chrome node tools/site.browser.mjs
 CHROME=/path/to/chrome node tools/example.browser.mjs
 ```
 
+```bash
+CHROME=/path/to/chrome node tools/rule.browser.mjs
+```
+
 To deploy your own copy, run `./tools/deploy.sh testnet`. For a private network instead, start one with Docker, wait about 40 seconds and run `./tools/deploy.sh local`:
 
 ```bash
 docker run -d --rm --name pilku-local -p 8000:8000 stellar/quickstart:latest --local --enable rpc,horizon --limits testnet
 ```
 
-The scripts that chose the photos, made the ads and trained the AI are in [tools/training](tools/training).
+The scripts that chose the photos, made the ads and trained the AI are in [tools/training](tools/training), with instructions.
 
 ## Credits and license
 

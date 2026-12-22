@@ -1,0 +1,19 @@
+# For a website about pets: an ad must show a dog or a cat.
+name = "Only dogs and cats"
+
+# "refuse" keeps the subject out. "only" lets nothing else in.
+mode = "only"
+
+# What the rule is about.
+subject = ["Dog", "Cat"]
+
+# Easy to confuse with the subject, so the AI practices on them more.
+close = ["Fox", "Rabbit", "Squirrel", "Raccoon", "Red panda", "Bear", "Teddy bear", "Lion", "Tiger", "Leopard", "Cheetah", "Lynx", "Jaguar (Animal)", "Horse", "Goat", "Sheep", "Cattle", "Pig", "Deer", "Hamster", "Monkey", "Otter"]
+
+# Too vague: these photos could show the subject without saying so. They are only used, as
+# close ones, when a person confirmed that two of the things in "absent" are not there.
+vague = ["Animal", "Carnivore", "Mammal", "Dog bed", "Cat furniture"]
+absent = ["Dog", "Cat"]
+
+# The most photos to learn from: subject, close, anything else.
+photos = [12000, 6000, 12000]

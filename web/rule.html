@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your own rule | Pilku</title>
+    <meta name="description" content="How to train a small AI for your own rule and add it to the Pilku contract on Stellar." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="./">Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./rule.html" aria-current="page">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>Your own rule</h1>
+        <p>A rule is a small AI stored in our contract. You train one on your computer, add it here and get a number for it. You don’t need a contract of your own.</p>
+      </section>
+
+      <section class="split">
+        <div><h2>Train the AI</h2><p class="soft">For people who use a terminal. You need Python 3.11 or newer and an NVIDIA graphics card. A coding assistant can do it for you if you give it <a href="https://github.com/martelaxe/pilku/tree/main/tools/training">these instructions</a>.</p></div>
+        <ol class="steps">
+          <li>
+            <h3>Get the code</h3>
+            <pre><code>git clone https://github.com/martelaxe/pilku
+cd pilku/tools/training
+pip install -r requirements.txt</code></pre>
+          </li>
+          <li>
+            <h3>Describe your rule</h3>
+            <p>Copy a file in <code>rules</code> and change it. Each line is explained there. This one is for a website about pets:</p>
+            <pre><code>name = "Only dogs and cats"
+mode = "only"              # or "refuse", to keep the subject out
+subject = ["Dog", "Cat"]
+close = ["Fox", "Rabbit", "Bear", "Lion", "Horse"]   # easy to confuse</code></pre>
+            <p>The words must come from the <a href="https://storage.googleapis.com/openimages/v5/class-descriptions-boxable.csv">601 things labeled in Open Images</a>, a free photo collection. It has no pet food, for example. For that you’d have to collect and label photos yourself.</p>
+          </li>
+          <li>
+            <h3>Train it</h3>
+            <pre><code>./make.sh rules/only-dogs-and-cats.toml</code></pre>
+            <p>It downloads photos and turns them into made-up ads. Then a large open model looks at each one and teaches the small AI. At the end you see how often it’s right on photos it never saw. This rule took us about 25 minutes with an RTX 4080, mostly downloading.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="split">
+        <div><h2>Add it to the contract</h2><p class="soft">On the test network. Anyone will be able to use your rule, and nobody can change it, including you.</p></div>
+        <div class="stack">
+          <p>Training leaves two files in the rule’s folder, inside <code>out</code>: <b>ai.bin</b>, with what the AI learned, and <b>ai.json</b>, with its name and limits. To see how it works without training, use <a href="https://github.com/martelaxe/pilku/tree/main/model/only-dogs-and-cats">the files of our second rule</a>.</p>
+          <div class="row" id="connect"><button type="button" class="main" id="test" disabled>Use a test account</button><button type="button" id="wallet" disabled>Connect Varial wallet</button></div>
+          <form id="add" hidden>
+            <label class="wide">Both files, ai.bin and ai.json<input type="file" id="files" accept=".bin,.json" multiple required /></label>
+            <div class="wide"><button class="main">Add the rule</button></div>
+          </form>
+          <p class="soft" id="who">You need an account to add a rule. A test account needs no wallet.</p>
+          <div id="message" aria-live="polite"></div>
+          <p class="soft">Storing an AI costs about 60 test XLM and lasts 30 days. Any account can renew any rule before that.</p>
+          <form id="again" hidden>
+            <label>Rule number<input id="old" type="number" min="1" step="1" required /></label>
+            <div class="end"><button>Renew for 30 days</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="split">
+        <div><h2>Try a rule</h2><p class="soft">Free, and nothing is stored. It asks the AI in the contract. Rule 1 is No alcohol. Rule 2 is Only dogs and cats, so try it with a picture of a pet.</p></div>
+        <form id="try">
+          <label class="wide">Rule number<input id="number" type="number" min="1" step="1" value="1" required /></label>
+          <div class="ads wide" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
+          <div class="wide"><button class="main" id="ask" disabled>Ask the AI</button></div>
+          <div class="wide" id="result" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="split">
+        <h2>Use it in your ad space</h2>
+        <div class="text">
+          <p>In <a href="./owner.html">Your ad space</a>, under “Who decides”, choose “Another rule” and write its number. Your website’s code stays the same.</p>
+        </div>
+      </section>
+
+      <section class="split">
+        <h2>Can I use an AI I already have?</h2>
+        <div class="text">
+          <p>Not directly. The contract has to run the AI inside one Stellar transaction, so it only accepts AIs with one structure and size, 149,604 bytes. Models you can download are usually hundreds of times larger or built differently.</p>
+          <p>But a downloaded model can be the teacher. Ours was <a href="https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K">CLIP</a>. Another CLIP vision model works if you set <code>TEACHER</code> to its name and its answers have 512 numbers.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <script type="module" src="/src/rule.js"></script>
+  </body>
+</html>

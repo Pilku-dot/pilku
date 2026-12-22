@@ -4,10 +4,11 @@ import "./style.css";
 import { XLM } from "./chain.js";
 
 const SIDE = 128;
+export const AD_BYTES = SIDE * SIDE * 3;
 export const NO_ALCOHOL = 1; // The number of the first rule. See tools/deploy.sh.
 export const $ = (id) => document.getElementById(id);
 export const xlm = (n) => n.toLocaleString("en", { maximumFractionDigits: 1 });
-export const problem = ({ message }) => (/fetch|timeout|network error|account not found/i.test(message) ? "Couldn’t reach the test network. Check your connection and try again." : message);
+export const problem = ({ message }) => (/fetch|timeout|network error|account not found|retry later|undefined or null/i.test(message) ? "Couldn’t reach the test network. Check your connection and try again." : message);
 
 export function element(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -152,18 +153,24 @@ const VERDICTS = [
   ["unsure", "Not sure", "The ad is not up. Your payment waits in the contract until the owner answers."],
   ["unsure", "Waiting for the owner", "This owner decides on every ad. Your payment waits in the contract."],
 ];
+const OTHER_RULE = [
+  ["yes", "Accepted", "The ad fits this website’s rule. It is up, and the owner was paid."],
+  ["no", "Refused", "The ad breaks this website’s rule. It is not up, and you didn’t pay for it."],
+];
 export const verdictName = (answer, rule) => VERDICTS[rule ? answer : 3][1];
 
-export function verdict(answer, rule, score) {
-  const [kind, title, words] = VERDICTS[rule ? answer : 3];
-  const box = element("div", { className: `verdict ${kind}` }, element("h3", {}, title), element("p", {}, words));
+/** Shows an answer. `words` replaces the usual explanation. */
+export function verdict(answer, rule, score, words) {
+  const [kind, title, usual] = (rule > NO_ALCOHOL && OTHER_RULE[answer]) || VERDICTS[rule ? answer : 3];
+  const box = element("div", { className: `verdict ${kind}` }, element("h3", {}, title), element("p", {}, words ?? usual));
   if (score !== null) {
     // Three equal zones. Each side ends one zone away from its limit.
-    const wide = score.high - score.low;
+    const wide = Math.max(score.high - score.low, 1);
+    const [fine, bad] = rule > NO_ALCOHOL ? ["Fits the rule", "Breaks it"] : ["No alcohol", "Alcohol"];
     const at = Math.min(Math.max((score.value - score.low + wide) / (3 * wide), 0.02), 0.98);
     const pin = element("i");
     pin.style.left = `${at * 100}%`;
-    box.append(element("div", { className: "scale" }, pin, element("span", {}, "No alcohol"), element("span", {}, "Not sure"), element("span", {}, "Alcohol")));
+    box.append(element("div", { className: "scale" }, pin, element("span", {}, fine), element("span", {}, "Not sure"), element("span", {}, bad)));
   }
   $("result").replaceChildren(box);
   if (matchMedia("(max-width: 860px)").matches) box.scrollIntoView({ block: "center" });

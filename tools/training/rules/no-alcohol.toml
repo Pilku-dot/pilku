@@ -1,0 +1,19 @@
+# The rule every new ad space starts with.
+name = "No alcohol"
+
+# "refuse" keeps the subject out. "only" lets nothing else in.
+mode = "refuse"
+
+# What the rule is about.
+subject = ["Beer", "Wine", "Cocktail", "Wine glass", "Wine rack", "Cocktail shaker"]
+
+# Easy to confuse with the subject, so the AI practices on them more.
+close = ["Juice", "Coffee", "Coffee cup", "Milk", "Tea", "Mug", "Teapot", "Kettle", "Pitcher (Container)", "Blender"]
+
+# Too vague: these photos could show the subject without saying so. They are only used, as
+# close ones, when a person confirmed that two of the things in "absent" are not there.
+vague = ["Drink", "Bottle", "Tin can", "Drinking straw", "Bottle opener", "Tableware", "Barrel"]
+absent = ["Beer", "Wine", "Cocktail"]
+
+# The most photos to learn from: subject, close, anything else.
+photos = [26000, 12000, 20000]

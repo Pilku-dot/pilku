@@ -140,6 +140,16 @@ fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
 legend { font-size: 15px; font-weight: 600; margin-bottom: 8px; padding: 0; }
 fieldset label { display: flex; gap: 12px; align-items: start; cursor: pointer; }
 fieldset input { width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--ink); flex: none; }
+fieldset input[type=number] { display: inline-block; width: 84px; height: auto; min-height: 36px; margin: 0 6px; padding: 4px 8px; }
+small { display: block; }
+.choices { display: grid; gap: 22px; }
+.choices > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 4px 24px; }
+.choices dt { font-weight: 700; }
+.choices dd { display: grid; gap: 12px; justify-items: start; max-width: 62ch; }
+.choices ol { padding-left: 1.3em; display: grid; gap: 4px; }
+.stack > form { width: 100%; }
+.end { align-self: end; }
+input[type=file] { padding: 8px; }
 iframe { border: 0; }
 .message:not(:empty) { padding-block: 0 26px; }
 .bench + .split { margin-top: 28px; }
@@ -151,6 +161,6 @@ iframe { border: 0; }
   .hero { gap: 28px; padding-block: 10px 32px; }
 }
 @media (max-width: 600px) {
-  form { grid-template-columns: minmax(0, 1fr); }
+  form, .choices > div { grid-template-columns: minmax(0, 1fr); }
   .shot { justify-self: center; }
 }

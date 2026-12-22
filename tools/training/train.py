@@ -1,18 +1,22 @@
-"""train.py <steps> <out>: a small alcohol AI, taught by labels and by a large open model."""
+"""train.py <rule> [steps]: a small AI for one rule, taught by labels and by a large open model."""
 
-import sys, time, json, struct, numpy as np, torch, torch.nn as nn, torch.nn.functional as F
+import json, os, pathlib, struct, sys, time
+import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 from transformers import CLIPVisionModelWithProjection
 
-total, out = int(sys.argv[1]), sys.argv[2]
+out = pathlib.Path("out") / pathlib.Path(sys.argv[1]).stem
+total = int(sys.argv[2]) if len(sys.argv) > 2 else 16000
+rule = json.load(open(out / "rule.json"))
+only = rule["mode"] == "only"
 dev = "cuda"
 torch.manual_seed(1)
 rng = np.random.default_rng(1)
-L = json.load(open("data/kept.json"))
-P = np.load("data/photos.npy", mmap_mode="r")
-ok = np.load("data/ok.npy") if len(sys.argv) < 4 else P.reshape(len(P), -1)[:, ::997].any(1)
-P = np.ascontiguousarray(P)
+L = json.load(open(out / "photos.json"))
+P = np.load(out / "photos.npy")
+ok = np.load(out / "ok.npy")
+KINDS = ("subject", "close", "other")
 pick = lambda s, k: np.array([i for i, x in enumerate(L) if ok[i] and x[0] == s and x[2] == k])
-pools = [pick("train", k) for k in ("alcohol", "softdrink", "other")]
+pools = [pick("train", k) for k in KINDS]
 print("training photos", [len(p) for p in pools])
 Z = np.load("data/layouts.npz")
 lay = {s: [torch.tensor(Z[k + s]).to(dev) for k in "CMB"] for s in ("_train", "_test")}
@@ -68,22 +72,6 @@ STEPS = [
     (128, 192, 2),
     (192, 192, 1),
 ]
-import os
-
-if os.environ.get("BIG"):
-    STEPS = [
-        (32, 64, 1),
-        (64, 96, 2),
-        (96, 96, 1),
-        (96, 96, 1),
-        (96, 192, 2),
-        (192, 192, 1),
-        (192, 192, 1),
-        (192, 192, 1),
-        (192, 192, 1),
-        (192, 320, 2),
-        (320, 320, 1),
-    ]  # about three transactions
 IN, END = STEPS[0][0], STEPS[-1][1]
 through = lambda x, r: x + (r - x).detach()
 
@@ -141,10 +129,11 @@ class Net(nn.Module):
         return F.linear(h, w, s.f.bias)[:, 0], h
 
 
+TEACHER = os.environ.get("TEACHER", "laion/CLIP-ViT-B-32-laion2B-s34B-b79K")
 net = Net().to(dev)
 nn.init.zeros_(net.f.weight)
 teacher = (
-    CLIPVisionModelWithProjection.from_pretrained("data/teacher", torch_dtype=torch.float16).to(dev).eval()
+    CLIPVisionModelWithProjection.from_pretrained(TEACHER, torch_dtype=torch.float16).to(dev).eval()
 )
 
 
@@ -166,7 +155,7 @@ ho = torch.optim.Adam(head.parameters(), 1e-2)
 opt = torch.optim.AdamW(
     [{"params": [p for p in net.parameters()]}, {"params": match.parameters()}], 3e-3, weight_decay=0.02
 )
-copies = int(sys.argv[4]) if len(sys.argv) > 4 else 12
+copies = 12
 with torch.no_grad():  # each photo in several ads, with the large model's view of each one
     every = np.concatenate(pools)
     Y = np.repeat([1, 0, 0], [len(p) for p in pools])
@@ -270,9 +259,10 @@ with torch.no_grad():
     u = net.f.weight.abs().max() / 127
     fq = (net.f.weight / u).round().long()
     fb = (net.f.bias / (u * STEP)).round().long()
-    unit = 1 / (u.item() * STEP)
+    if only:  # it learned to find the subject, and here the subject is what may go up
+        fq, fb = -fq, -fb
     blob += struct.pack("<i", fb[0]) + fq[0].cpu().numpy().astype(np.int8).tobytes()
-    open(out + ".bin", "wb").write(blob)
+    open(out / "ai.bin", "wb").write(blob)
 
 
 def exact(x):
@@ -287,28 +277,31 @@ def exact(x):
     return F.linear(x.sum((2, 3)), fq.double(), fb.double())[:, 0].long()
 
 
-S = {}
-with torch.no_grad():
-    for s in ("validation", "test"):
-        for k in ("alcohol", "softdrink", "other"):
-            i = pick(s, k)
-            r, tr, A = [], [], []
-            for c in np.array_split(np.arange(len(i)), max(1, len(i) // 256)):
-                a = ads(torch.from_numpy(P[i[c]]).to(dev), "_test", torch.tensor(c % 1500, device=dev), False)
-                r.append(exact(shrink(a)))
-                tr.append(head(lesson(a) * 10)[:, 0])
-                A.append(a.permute(0, 2, 3, 1).byte().cpu().numpy())
-            S[f"{s}_{k}"] = torch.cat(r).cpu().numpy()
-            S[f"{s}_{k}_teacher"] = torch.cat(tr).cpu().numpy()
-            S[f"{s}_{k}_ids"] = i
-            S[f"{s}_{k}_ads"] = np.concatenate(A)[:400]
-np.savez(out + ".npz", unit=unit, **S)
-torch.save(net.state_dict(), out + ".pt")
-print(step, "steps,", len(blob), "bytes")
-for t in ("", "_teacher"):
-    for refuse in (0.90, 0.93, 0.95):
-        limit = np.quantile(S["validation_alcohol" + t], 1 - refuse)
-        print(
-            ("small AI" if not t else "large teacher"),
-            f"aim {refuse:.0%}: alcohol refused {(S['test_alcohol' + t] >= limit).mean():.1%} | accepted: other {(S['test_other' + t] < limit).mean():.1%}, soft drinks and cups {(S['test_softdrink' + t] < limit).mean():.1%} | limit {limit:.0f}",
-        )
+def scores(split, kind):
+    """The small AI's scores on ads made with photos and layouts it never saw."""
+    i = pick(split, kind)
+    r = []
+    with torch.no_grad():
+        for c in np.array_split(np.arange(len(i)), max(1, len(i) // 256)):
+            photos = torch.from_numpy(P[i[c]]).to(dev)
+            a = ads(photos, "_test", torch.tensor(c % 1500, device=dev), False)
+            r.append(exact(shrink(a)))
+    return torch.cat(r).cpu().numpy()
+
+
+# Below low an ad goes up, from high on it is refused. 5% of the ads to refuse score below low,
+# and 5% of the others score high or more.
+S = {k: scores("validation", k) for k in KINDS}
+others = np.concatenate([S["close"], S["other"]])
+bad, good = (others, S["subject"]) if only else (S["subject"], others)
+low, high = int(np.quantile(bad, 0.05)), int(np.quantile(good, 0.95))
+if low > high:  # it separates them so well that nothing has to wait
+    low = high = (low + high) // 2
+json.dump({"name": rule["name"], "low": low, "high": high}, open(out / "ai.json", "w"))
+
+print(f"\n{rule['name']}: low {low}, high {high}, {len(blob):,} bytes. On photos it never saw:")
+print(f"{'':10}{'photos':>8}{'goes up':>10}{'waits':>10}{'refused':>10}")
+for k in KINDS:
+    x = scores("test", k)
+    parts = [(x < low).mean(), ((x >= low) & (x < high)).mean(), (x >= high).mean()]
+    print(f"{k:10}{len(x):8}" + "".join(f"{p:10.1%}" for p in parts))

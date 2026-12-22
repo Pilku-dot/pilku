@@ -8,3 +8,6 @@ test_snapshots/
 # Working notes
 /AGENTS.md
 /docs/
+# Photos and results of training
+/tools/training/data/
+/tools/training/out/

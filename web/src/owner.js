@@ -1,6 +1,6 @@
-import { XLM, contractUrl } from "./chain.js";
+import { XLM, contractUrl, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
-import { $, element, failure, held, price, question, queue, soft, span, tickQuestions, xlm } from "./page.js";
+import { $, AD_BYTES, element, failure, held, price, question, queue, soft, span, tickQuestions, xlm } from "./page.js";
 
 const HOUR = 3600;
 let me, space;
@@ -36,13 +36,30 @@ async function act(send, text, done) {
   }
 }
 
+function choose(rule) {
+  const known = document.querySelector(`[name=rule][value="${rule}"]`);
+  (known ?? $("other")).checked = true;
+  if (!known) $("number").value = rule;
+}
+
+/** The chosen rule's number. Another rule must exist, with its AI complete. */
+async function chosenRule() {
+  const { value } = document.querySelector("[name=rule]:checked");
+  if (value !== "other") return Number(value);
+  const rule = Number($("number").value);
+  if (!Number.isInteger(rule) || rule < 1) throw new Error("Write the number of the rule.");
+  const [{ name }] = await Promise.all([me.read("rule", { rule }), me.read("look", { rule, ad: toBytes(new Uint8Array(AD_BYTES)) })]);
+  $("named").textContent = `Rule ${rule} is ${name}.`;
+  return rule;
+}
+
 function fill({ terms }) {
   $("name").value = String(terms.name);
   $("top").value = Number(terms.top) / XLM;
   $("floor").value = Number(terms.floor) / XLM;
   $("fall").value = Number(terms.fall) / HOUR;
   $("hold").value = Number(terms.hold) / HOUR;
-  for (const radio of document.querySelectorAll("[name=rule]")) radio.checked = Number(radio.value) === terms.rule;
+  choose(terms.rule);
 }
 
 async function refresh() {
@@ -80,9 +97,12 @@ $("terms").onsubmit = (event) => {
     floor: BigInt(Math.round(n("floor") * XLM)),
     fall: BigInt(Math.round(n("fall") * HOUR)),
     hold: BigInt(Math.round(n("hold") * HOUR)),
-    rule: Number(document.querySelector("[name=rule]:checked").value),
   };
-  act(() => me.send("open", { owner: me.address, terms }), space ? "Saving the terms" : "Opening your ad space", space ? "Saved. The price starts from the top again." : "Your ad space is open. Copy the code below into your website.");
+  act(async () => me.send("open", { owner: me.address, terms: { ...terms, rule: await chosenRule() } }), space ? "Saving the terms" : "Opening your ad space", space ? "Saved. The price starts from the top again." : "Your ad space is open. Copy the code below into your website.");
+};
+$("number").oninput = () => {
+  $("other").checked = true;
+  $("named").textContent = "";
 };
 $("remove").onclick = () => act(() => me.send("remove", { owner: me.address }), "Taking the ad down", "The ad is down. The payment stays with you.");
 $("copy").onclick = async () => {
@@ -97,6 +117,9 @@ connect(
     me = party;
     await refresh();
     if (space) fill(space);
+    const wanted = Number(new URLSearchParams(location.search).get("rule")); // From “Use it in my ad space”.
+    if (wanted > 0) choose(wanted);
+    if ($("other").checked) chosenRule().catch(() => {});
     say();
   },
   (error) => say(failure(error)),

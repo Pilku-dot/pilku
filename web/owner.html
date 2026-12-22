@@ -10,7 +10,7 @@
   <body>
     <header class="top">
       <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="./rule.html">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
     </header>
 
     <main>
@@ -41,6 +41,7 @@
             <fieldset class="wide">
               <legend>Who decides</legend>
               <label><input type="radio" name="rule" value="1" checked /><span>The rule <b>No alcohol</b>. The AI decides the clear cases and you answer the rest.</span></label>
+              <label><input type="radio" name="rule" value="other" id="other" /><span>Another rule, number <input id="number" type="number" min="1" step="1" aria-label="Rule number" /> <a href="./rule.html">Make your own</a><small id="named" class="soft" aria-live="polite"></small></span></label>
               <label><input type="radio" name="rule" value="0" /><span>I decide on every ad.</span></label>
             </fieldset>
             <div class="wide"><button class="main" id="save">Open my ad space</button></div>
