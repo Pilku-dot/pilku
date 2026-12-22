@@ -1,6 +1,6 @@
 import { XLM, contractUrl, reader, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
-import { $, chooser, element, failure, held, offer, picture, price, queue, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
+import { $, chooser, current, element, failure, held, offer, price, queue, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
 
 const owner = new URLSearchParams(location.search).get("owner") ?? "";
 let look, me, space;
@@ -24,12 +24,12 @@ function lock(on) {
 
 async function refresh() {
   space = await look.read("space", { owner });
-  const { name, hold, rule } = space.terms;
-  const [ad, limits] = await Promise.all([look.read("ad", { owner }), rule ? look.read("rule", { rule }) : null]);
+  const { name, hold, rule, taught } = space.terms;
+  const [{ drawn }, limits] = await Promise.all([current(look, owner), rule && !taught ? look.read("rule", { rule }) : null]);
   $("title").textContent = `Advertise on ${name}`;
-  $("rule").textContent = rule ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
+  $("rule").textContent = taught ? "The owner taught a contract which ads fit this website. It looks at your picture before it takes the payment. If it isn’t sure, the owner decides." : rule ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
   $("hold").textContent = hold ? `Your ad stays for at least ${span(Number(hold))}, unless the owner takes it down. After that, someone else can take the space. An ad stays up for about a week at most.` : "Someone else can take the space at any time by paying the price. An ad stays up for about a week at most.";
-  $("ad").replaceChildren(ad ? picture(ad, "The current ad") : element("span", {}, "This ad space is free"));
+  $("ad").replaceChildren(drawn);
   $("bench").hidden = false;
   tick();
   if (!me) return;

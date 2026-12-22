@@ -1,6 +1,6 @@
-import { XLM, contractUrl, toBytes } from "./chain.js";
+import { XLM, contractUrl, rules, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
-import { $, AD_BYTES, element, failure, held, price, question, queue, soft, span, tickQuestions, xlm } from "./page.js";
+import { $, AD_BYTES, GENERAL, NO_ALCOHOL, element, failure, held, price, question, queue, reply, ruleChoices, soft, span, tickQuestions, xlm } from "./page.js";
 
 const HOUR = 3600;
 let me, space;
@@ -36,21 +36,24 @@ async function act(send, text, done) {
   }
 }
 
-function choose(rule) {
+function choose(rule, taught) {
+  if (taught) return void ($("taught").checked = true);
   const known = document.querySelector(`[name=rule][value="${rule}"]`);
   (known ?? $("other")).checked = true;
-  if (!known) $("number").value = rule;
+  if (known) return;
+  $("number").value = rule;
+  if ($("number").value !== String(rule)) $("number").append(new Option("A rule that expired", rule, true, true));
 }
 
-/** The chosen rule's number. Another rule must exist, with its AI complete. */
+/** Who decides, as the contract stores it. Another rule must exist, with its AI complete. */
 async function chosenRule() {
   const { value } = document.querySelector("[name=rule]:checked");
-  if (value !== "other") return Number(value);
+  if (value === "taught") return { rule: GENERAL, taught: true };
+  if (value !== "other") return { rule: Number(value), taught: false };
   const rule = Number($("number").value);
-  if (!Number.isInteger(rule) || rule < 1) throw new Error("Write the number of the rule.");
-  const [{ name }] = await Promise.all([me.read("rule", { rule }), me.read("look", { rule, ad: toBytes(new Uint8Array(AD_BYTES)) })]);
-  $("named").textContent = `Rule ${rule} is ${name}.`;
-  return rule;
+  if (!rule) throw new Error("Choose a rule from the list.");
+  await me.read("look", { rule, ad: toBytes(new Uint8Array(AD_BYTES)) }); // Fails if part of its AI is missing.
+  return { rule, taught: false };
 }
 
 function fill({ terms }) {
@@ -59,7 +62,7 @@ function fill({ terms }) {
   $("floor").value = Number(terms.floor) / XLM;
   $("fall").value = Number(terms.fall) / HOUR;
   $("hold").value = Number(terms.hold) / HOUR;
-  choose(terms.rule);
+  choose(terms.rule, terms.taught);
 }
 
 async function refresh() {
@@ -73,7 +76,10 @@ async function refresh() {
   $("who").textContent = await who;
   $("space").hidden = false;
   if (!space) return;
-  const waiting = await queue(me, owner, space);
+  const [waiting, { fits, other }] = await Promise.all([queue(me, owner, space), me.read("taste", { owner, rule: GENERAL })]);
+  const { taught } = space.terms;
+  $("learned").hidden = !taught;
+  $("learned").textContent = `The contract has learned from ${fits.count} that fit and ${other.count} that don’t. Each answer below teaches it one more.`;
   const embed = new URL(`./embed.html?owner=${owner}`, location.href);
   $("lead").textContent = `${space.terms.name} has an ad space. Each payment goes to your account.`;
   $("save").textContent = "Save the terms";
@@ -82,7 +88,7 @@ async function refresh() {
   $("preview").src = embed;
   $("remove").hidden = !space.shown;
   $("opened").hidden = false;
-  const answer = (one) => (yes) => act(() => me.send("answer", { owner, number: one.number, yes }), "Sending your answer", yes ? "The ad is up, and you were paid." : `${xlm(one.paid)} XLM went back to the advertiser.`);
+  const answer = (one) => (yes) => act(() => reply(me, one, yes), "Sending your answer", (yes ? "The ad is up, and you were paid." : `${xlm(one.paid)} XLM went back to the advertiser.`) + (space.terms.taught ? " The contract learned from your answer." : ""));
   $("waiting").replaceChildren(...(waiting.length ? waiting.map((one) => question(one, answer(one))) : [soft("No ads are waiting. When the AI isn’t sure about one, it shows up here.")]));
   tick();
 }
@@ -98,12 +104,9 @@ $("terms").onsubmit = (event) => {
     fall: BigInt(Math.round(n("fall") * HOUR)),
     hold: BigInt(Math.round(n("hold") * HOUR)),
   };
-  act(async () => me.send("open", { owner: me.address, terms: { ...terms, rule: await chosenRule() } }), space ? "Saving the terms" : "Opening your ad space", space ? "Saved. The price starts from the top again." : "Your ad space is open. Copy the code below into your website.");
+  act(async () => me.send("open", { owner: me.address, terms: { ...terms, ...(await chosenRule()) } }), space ? "Saving the terms" : "Opening your ad space", space ? "Saved. The price starts from the top again." : "Your ad space is open. Copy the code below into your website.");
 };
-$("number").oninput = () => {
-  $("other").checked = true;
-  $("named").textContent = "";
-};
+$("number").onchange = () => ($("other").checked = true);
 $("remove").onclick = () => act(() => me.send("remove", { owner: me.address }), "Taking the ad down", "The ad is down. The payment stays with you.");
 $("copy").onclick = async () => {
   await navigator.clipboard.writeText($("code").textContent);
@@ -115,11 +118,12 @@ if (contractUrl) Object.assign($("contract"), { href: contractUrl, hidden: false
 connect(
   async (party) => {
     me = party;
+    ruleChoices($("number"), await rules(), [NO_ALCOHOL, GENERAL]); // Both have their own option.
     await refresh();
     if (space) fill(space);
-    const wanted = Number(new URLSearchParams(location.search).get("rule")); // From “Use it in my ad space”.
-    if (wanted > 0) choose(wanted);
-    if ($("other").checked) chosenRule().catch(() => {});
+    const from = new URLSearchParams(location.search); // From “Use it in my ad space”.
+    const wanted = Number(from.get("rule"));
+    if (wanted > 0 || from.has("taught")) choose(wanted, from.has("taught"));
     say();
   },
   (error) => say(failure(error)),

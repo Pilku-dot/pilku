@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Your ad space | Pilku</title>
     <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
   </head>
   <body>
     <header class="top">
-      <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="./rule.html">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html" aria-current="page">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <button type="button" id="me">Connect</button>
     </header>
 
     <main>
@@ -22,8 +24,8 @@
       <section id="connect" class="split">
         <h2>Account</h2>
         <div class="stack">
-          <div class="row"><button type="button" class="main" id="test" disabled>Use a test account</button><button type="button" id="wallet" disabled>Connect Varial wallet</button></div>
-          <p class="soft">A test account needs no wallet and is saved in this browser. If you clear the browser’s data, you lose the space.</p>
+          <div class="row"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
+          <p class="soft">A guest account needs no wallet and is saved in this browser. If you clear the browser’s data, you lose the space.</p>
         </div>
       </section>
 
@@ -41,7 +43,8 @@
             <fieldset class="wide">
               <legend>Who decides</legend>
               <label><input type="radio" name="rule" value="1" checked /><span>The rule <b>No alcohol</b>. The AI decides the clear cases and you answer the rest.</span></label>
-              <label><input type="radio" name="rule" value="other" id="other" /><span>Another rule, number <input id="number" type="number" min="1" step="1" aria-label="Rule number" /> <a href="./rule.html">Make your own</a><small id="named" class="soft" aria-live="polite"></small></span></label>
+              <label><input type="radio" name="rule" value="taught" id="taught" /><span>What I taught the contract. <a href="./teach.html">Teach it</a> with a few pictures.</span></label>
+              <label><input type="radio" name="rule" value="other" id="other" /><span>Another rule: <select id="number" aria-label="Rule"></select> <a href="./rule.html">Train your own</a></span></label>
               <label><input type="radio" name="rule" value="0" /><span>I decide on every ad.</span></label>
             </fieldset>
             <div class="wide"><button class="main" id="save">Open my ad space</button></div>
@@ -62,14 +65,14 @@
             <div class="stack"><iframe id="preview" width="256" height="284" title="Your ad space"></iframe><button type="button" id="remove" hidden>Take down the current ad</button></div>
           </section>
           <section class="split">
-            <h2>Ads that wait for you</h2>
+            <div><h2>Ads that wait for you</h2><p class="soft" id="learned" hidden></p></div>
             <div id="waiting" class="stack" aria-live="polite"></div>
           </section>
         </div>
       </div>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <footer>Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
     <script type="module" src="/src/owner.js"></script>
   </body>
 </html>

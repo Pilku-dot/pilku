@@ -3,28 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Your own rule | Pilku</title>
+    <title>Your own AI | Pilku</title>
     <meta name="description" content="How to train a small AI for your own rule and add it to the Pilku contract on Stellar." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
   </head>
   <body>
     <header class="top">
-      <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./rule.html" aria-current="page">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html" aria-current="page">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <button type="button" id="me">Connect</button>
     </header>
 
     <main>
       <section class="intro">
-        <h1>Your own rule</h1>
-        <p>A rule is a small AI stored in our contract. You train one on your computer, add it here and get a number for it. You don’t need a contract of your own.</p>
+        <h1>Your own AI</h1>
+        <p>A rule is a small AI stored in our contract. You train one on your computer and add it here. You don’t need a contract of your own. If you don’t want to train one, <a href="./teach.html">teach ours</a> with a few pictures.</p>
       </section>
 
       <section class="split">
-        <div><h2>Train the AI</h2><p class="soft">For people who use a terminal. You need Python 3.11 or newer and an NVIDIA graphics card. A coding assistant can do it for you if you give it <a href="https://github.com/martelaxe/pilku/tree/main/tools/training">these instructions</a>.</p></div>
+        <div><h2>Train the AI</h2><p class="soft">For people who use a terminal. You need Python 3.11 or newer and an NVIDIA graphics card. A coding assistant can do it for you if you give it <a href="https://github.com/Pilku-dot/pilku/tree/main/tools/training">these instructions</a>.</p></div>
         <ol class="steps">
           <li>
             <h3>Get the code</h3>
-            <pre><code>git clone https://github.com/martelaxe/pilku
+            <pre><code>git clone https://github.com/Pilku-dot/pilku
 cd pilku/tools/training
 pip install -r requirements.txt</code></pre>
           </li>
@@ -48,26 +50,29 @@ close = ["Fox", "Rabbit", "Bear", "Lion", "Horse"]   # easy to confuse</code></p
       <section class="split">
         <div><h2>Add it to the contract</h2><p class="soft">On the test network. Anyone will be able to use your rule, and nobody can change it, including you.</p></div>
         <div class="stack">
-          <p>Training leaves two files in the rule’s folder, inside <code>out</code>: <b>ai.bin</b>, with what the AI learned, and <b>ai.json</b>, with its name and limits. To see how it works without training, use <a href="https://github.com/martelaxe/pilku/tree/main/model/only-dogs-and-cats">the files of our second rule</a>.</p>
-          <div class="row" id="connect"><button type="button" class="main" id="test" disabled>Use a test account</button><button type="button" id="wallet" disabled>Connect Varial wallet</button></div>
+          <p>Training leaves two files in the rule’s folder, inside <code>out</code>: <b>ai.bin</b>, with what the AI learned, and <b>ai.json</b>, with its name and limits. To see how it works without training, use <a href="https://github.com/Pilku-dot/pilku/tree/main/model/only-dogs-and-cats">the files of our rule about pets</a>.</p>
+          <div class="row" id="connect"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
           <form id="add" hidden>
             <label class="wide">Both files, ai.bin and ai.json<input type="file" id="files" accept=".bin,.json" multiple required /></label>
             <div class="wide"><button class="main">Add the rule</button></div>
           </form>
-          <p class="soft" id="who">You need an account to add a rule. A test account needs no wallet.</p>
+          <p class="soft" id="who">You need an account to add a rule. A guest account needs no wallet.</p>
           <div id="message" aria-live="polite"></div>
-          <p class="soft">Storing an AI costs about 60 test XLM and lasts 30 days. Any account can renew any rule before that.</p>
-          <form id="again" hidden>
-            <label>Rule number<input id="old" type="number" min="1" step="1" required /></label>
-            <div class="end"><button>Renew for 30 days</button></div>
-          </form>
         </div>
       </section>
 
       <section class="split">
-        <div><h2>Try a rule</h2><p class="soft">Free, and nothing is stored. It asks the AI in the contract. Rule 1 is No alcohol. Rule 2 is Only dogs and cats, so try it with a picture of a pet.</p></div>
+        <div><h2>Rules in the contract</h2><p class="soft">Storing one for 30 days costs about 35 test XLM, depending on how full the network is. Anyone can renew any of them.</p></div>
+        <div class="stack">
+          <ul class="rules" id="rules"></ul>
+          <div id="renewed" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div><h2>Try a rule</h2><p class="soft">Free, and nothing is stored. It asks the AI in the contract. For Only dogs and cats, use a picture of a pet.</p></div>
         <form id="try">
-          <label class="wide">Rule number<input id="number" type="number" min="1" step="1" value="1" required /></label>
+          <label class="wide">Rule<select id="number"></select></label>
           <div class="ads wide" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
           <div class="wide"><button class="main" id="ask" disabled>Ask the AI</button></div>
@@ -78,7 +83,7 @@ close = ["Fox", "Rabbit", "Bear", "Lion", "Horse"]   # easy to confuse</code></p
       <section class="split">
         <h2>Use it in your ad space</h2>
         <div class="text">
-          <p>In <a href="./owner.html">Your ad space</a>, under “Who decides”, choose “Another rule” and write its number. Your website’s code stays the same.</p>
+          <p>In <a href="./owner.html">Your ad space</a>, under “Who decides”, choose “Another rule” and pick it from the list. Your website’s code stays the same.</p>
         </div>
       </section>
 
@@ -91,7 +96,7 @@ close = ["Fox", "Rabbit", "Bear", "Lion", "Horse"]   # easy to confuse</code></p
       </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <footer>Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
     <script type="module" src="/src/rule.js"></script>
   </body>
 </html>

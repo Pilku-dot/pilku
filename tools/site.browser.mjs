@@ -37,7 +37,7 @@ try {
   await owner.goto(url);
   await picture(owner, "home");
   await owner.getByRole("link", { name: "Open your ad space" }).click();
-  await press(owner, "Use a test account");
+  await press(owner, "Try as a guest");
   await owner.locator("#name").fill("Paper Boats");
   await picture(owner, "owner-new");
   await press(owner, "Open my ad space");
@@ -52,7 +52,7 @@ try {
   await frame.getByText("This ad space is free").waitFor(slow);
   await advertiser.goto(await frame.getByText("Advertise here").getAttribute("href").then((href) => new URL(href, url).href));
   await says(advertiser, "Advertise on Paper Boats");
-  await press(advertiser, "Use a test account");
+  await press(advertiser, "Try as a guest");
   const offer = async (ad, link, answer) => {
     await advertiser.getByRole("radio", { name: ad }).click();
     await advertiser.locator("#link").fill(link);

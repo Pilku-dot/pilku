@@ -1,5 +1,5 @@
-// Talks to the contract, with a test account made here or with the Varial wallet.
-import { Address, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc, xdr } from "@stellar/stellar-sdk";
+// Talks to the contract, with a guest account made here or with the Varial wallet.
+import { Address, Contract, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import deployment from "./deployment.json" with { type: "json" };
 
@@ -7,16 +7,20 @@ export const XLM = 10_000_000; // One XLM in its smallest unit.
 // The most we bid to go first, in 0.0000001 XLM. About three offers fit in one ledger, and the
 // network sometimes drops one without telling. Stellar takes a replacement at ten times the bid.
 const BIDS = ["100000", "1000000", "10000000"];
-const { contract: contractId, rpc: rpcUrl, passphrase: networkPassphrase, faucet, explorer } = deployment;
+const { contract: contractId, rpc: rpcUrl, backup, passphrase: networkPassphrase, faucet, explorer } = deployment;
 const options = { allowHttp: rpcUrl.startsWith("http://localhost") };
 // Without a limit, one broken connection would leave the page waiting forever. An ad is
 // 65 KB to send, which took up to 15 seconds on a connection that lost 8% of its data.
-const server = new rpc.Server(rpcUrl, { ...options, timeout: 16000 });
+const servers = [rpcUrl, backup].filter(Boolean).map((url) => new rpc.Server(url, { ...options, timeout: 16000 }));
+// The library adds its name and version to each request, and Gateway's server refuses unknown headers from a web page.
+for (const { httpClient } of servers) for (const name of ["X-Client-Name", "X-Client-Version"]) delete httpClient.defaults.headers[name];
+let best = servers[0]; // Where the next question goes first.
+const LATE = 5000; // After this long without an answer, we also ask the other server.
 
 export const contractUrl = explorer && `${explorer}/contract/${contractId}`;
 export const txUrl = (hash) => explorer && `${explorer}/tx/${hash}`;
 
-const connect = (signer) => steady(() => contract.Client.from({ ...options, server, contractId, rpcUrl, networkPassphrase, ...signer }));
+const connect = (signer) => steady((server) => contract.Client.from({ ...options, server, contractId, rpcUrl, networkPassphrase, ...signer }));
 
 /** Only reads. Needs no account. */
 export const reader = async () => new Party(null, await connect({}));
@@ -38,6 +42,9 @@ export async function account(slot, storage = sessionStorage) {
   return new Party(keys.publicKey(), await connect({ publicKey: keys.publicKey(), ...contract.basicNodeSigner(keys, networkPassphrase) }));
 }
 
+/** Whether the Varial wallet is installed in this browser. */
+export const hasWallet = async () => !!(await (await import("@stellar/varial-sdk")).isConnected()).isConnected;
+
 /** Connects Varial, Stellar's browser wallet, called Freighter until 2026. It signs, and its key never reaches this page. */
 export async function wallet() {
   const varial = await import("@stellar/varial-sdk");
@@ -45,10 +52,9 @@ export async function wallet() {
     if (reply.error) throw new Error(reply.error.message ?? "The wallet didn’t answer.");
     return reply;
   };
-  if (!checked(await varial.isConnected()).isConnected) throw new Error("The Varial wallet isn’t installed in this browser. You can use a test account.");
   const { address } = checked(await varial.requestAccess());
-  if (checked(await varial.getNetworkDetails()).networkPassphrase !== networkPassphrase) throw new Error("Switch Varial to Test Net, then connect again.");
-  await server.getAccountEntry(address).catch(() => fund(address));
+  if (checked(await varial.getNetworkDetails()).networkPassphrase !== networkPassphrase) throw new Error("Choose Test Net in Varial, then connect again.");
+  await steady((server) => server.getAccountEntry(address), 2).catch(() => fund(address));
   const signTransaction = async (xdr, given) => checked(await varial.signTransaction(xdr, { ...given, networkPassphrase, address }));
   const party = new Party(address, await connect({ publicKey: address, signTransaction }));
   party.bids = BIDS.slice(1, 2); // One bid, so the wallet asks for one signature.
@@ -63,29 +69,29 @@ class Party {
   }
 
   async balance() {
-    const entry = await steady(() => server.getAccountEntry(this.address));
+    const entry = await steady((server) => server.getAccountEntry(this.address));
     return Number(entry.balance) / XLM;
   }
 
   /** Reads from the contract. Free, and changes nothing. */
   async read(method, args) {
-    const { result } = await steady(() => this.client[method](args));
+    const { result } = await steady((server) => this.client[method](args, { server }));
     if (result?.isErr?.()) throw new Error(result.unwrapErr().message);
     return result?.unwrap ? result.unwrap() : result;
   }
 
-  /** Keeps a rule and its AI for 30 more days. Stellar lets any account do this. */
+  /** Keeps a rule, its AI and the contract itself for 30 more days. Stellar lets any account do this. */
   async renew(rule) {
-    const from = await steady(() => server.getAccount(this.address));
-    const data = new SorobanDataBuilder().setReadOnly(ruleKeys(rule)).build();
+    const from = await steady((server) => server.getAccount(this.address));
+    const data = new SorobanDataBuilder().setReadOnly([...ruleKeys(rule), ...(await steady(ownKeys))]).build();
     const plain = new TransactionBuilder(from, { fee: BIDS[1], networkPassphrase })
       .addOperation(Operation.extendFootprintTtl({ extendTo: MONTH }))
       .setSorobanData(data)
       .setTimeout(60)
       .build();
-    const ready = await steady(() => server.prepareTransaction(plain));
+    const ready = await steady((server) => server.prepareTransaction(plain));
     const { signedTxXdr } = await this.client.options.signTransaction(ready.toXDR(), { networkPassphrase });
-    const { hash } = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
+    const { hash } = await steady((server) => server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase)));
     const done = await arrival([hash], 60000);
     if (done?.status !== "SUCCESS") throw new Error("Stellar didn’t complete this request. Try again.");
     return { hash };
@@ -96,7 +102,7 @@ class Party {
     const hashes = [];
     let place; // The account's next number. Stellar uses each number once, so a resend can't pay twice.
     for (const [i, fee] of this.bids.entries()) {
-      const call = await steady(() => this.client[method](args, { fee })).catch((error) => {
+      const call = await steady((server) => this.client[method](args, { fee, server })).catch((error) => {
         if (!hashes.length) throw error; // Otherwise keep looking for the one already sent.
       });
       if (!hashes.length && call.result?.isErr?.()) throw new Error(call.result.unwrapErr().message);
@@ -104,8 +110,10 @@ class Party {
       if (call?.built?.sequence === place) {
         await call.sign();
         // If the connection drops here, the request may still have arrived, so keep looking for it.
-        const { status } = await server.sendTransaction(call.signed).catch(() => ({}));
-        if (status !== "ERROR") hashes.push(Buffer.from(call.signed.hash()).toString("hex"));
+        let sent = 0;
+        const { status } = await steady((server) => (sent++, server.sendTransaction(call.signed))).catch(() => ({}));
+        // Stellar refuses a second copy of something it already did, so that isn't a failure.
+        if (status !== "ERROR" || sent > 1) hashes.push(Buffer.from(call.signed.hash()).toString("hex"));
         else if (!hashes.length) throw new Error("Stellar didn’t accept this request. Try again.");
       }
       const done = await arrival(hashes, i === this.bids.length - 1 ? 60000 : 12000);
@@ -131,28 +139,81 @@ const stored = (name, ...values) =>
   );
 const ruleKeys = (rule) => [stored("Rule", rule), ...[0, 1, 2].map((part) => stored("Model", rule, part))];
 
-/**
- * Asks again if the connection fails or the server is too busy. Only for requests that change
- * nothing. A no from the contract is an answer, not a failure, so it doesn't come through here.
- */
-async function steady(ask, tries = 4, pause = 1000) {
-  try {
-    return await ask();
-  } catch (error) {
-    if (tries === 1) throw error;
-    await new Promise((resolve) => setTimeout(resolve, pause));
-    return steady(ask, tries - 1, pause * 2);
+/** Every rule in the contract, with the day until which its storage is paid. */
+export async function rules() {
+  const all = [];
+  for (let from = 1; ; from += 100) {
+    const keys = Array.from({ length: 100 }, (_, i) => stored("Rule", from + i));
+    const { entries, latestLedger } = await steady((server) => server.getLedgerEntries(...keys));
+    for (const { key, val, liveUntilLedgerSeq } of entries) {
+      const left = liveUntilLedgerSeq - latestLedger;
+      const { name, low, high } = scValToNative(val.contractData.val);
+      if (left > 0) all.push({ number: scValToNative(key.contractData.key)[1], name: String(name), low, high, until: new Date(Date.now() + left * 5000) });
+    }
+    if (entries.length < keys.length) return all.sort((a, b) => a.number - b.number);
   }
 }
 
-/** Waits until one of these transactions is in a ledger. */
-async function arrival(hashes, patience) {
-  for (const end = Date.now() + patience; Date.now() < end; ) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    const found = await Promise.all(hashes.map((hash) => server.getTransaction(hash).catch(() => ({ status: "NOT_FOUND" }))));
-    const done = found.find(({ status }) => status !== "NOT_FOUND");
-    if (done) return done;
-  }
+/** The contract and its code. */
+async function ownKeys(server) {
+  const contract = new Contract(contractId).getFootprint();
+  const { entries } = await server.getLedgerEntries(contract);
+  const hash = entries[0].val.contractData.val.instance.executable.wasmHash;
+  return [contract, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash }))];
+}
+
+/**
+ * Asks the other server if the connection fails, the first one is too busy or its answer is late,
+ * and takes the first answer. Only for requests that are safe to repeat. A no from the contract is an answer, not
+ * a failure, so it doesn't come through here.
+ */
+function steady(ask, tries = 4) {
+  return new Promise((resolve, reject) => {
+    let turn = servers.indexOf(best);
+    let left = tries;
+    let open = 0;
+    let timer;
+    const again = (pause) => {
+      clearTimeout(timer);
+      if (left) timer = setTimeout(next, pause);
+    };
+    const next = async () => {
+      const server = servers[turn++ % servers.length];
+      left -= 1;
+      open += 1;
+      again(LATE);
+      try {
+        resolve(await ask(server));
+        best = server;
+        left = 0;
+        clearTimeout(timer);
+      } catch (error) {
+        open -= 1;
+        again(1000 * (tries - left));
+        if (!left && !open) reject(error);
+      }
+    };
+    next();
+  });
+}
+
+/** Waits until one of these transactions is in a ledger, asking every server. */
+function arrival(hashes, patience) {
+  return new Promise((resolve) => {
+    const stop = (found) => {
+      clearInterval(asking);
+      clearTimeout(end);
+      resolve(found);
+    };
+    const look = async (server, hash) => {
+      const found = await server.getTransaction(hash).catch(() => null);
+      if (!found || found.status === "NOT_FOUND") return;
+      best = server; // It knows the newest ledger, so the next questions go there.
+      stop(found);
+    };
+    const asking = setInterval(() => servers.forEach((server) => hashes.forEach((hash) => look(server, hash))), 1000);
+    const end = setTimeout(stop, patience);
+  });
 }
 
 export const toBytes = (pixels) => Buffer.from(pixels);

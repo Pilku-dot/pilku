@@ -1,6 +1,7 @@
 {
-  "contract": "CBAZTJ2IDXYFXAB65UQ2D4ISWTTW2OPFPKL4UVMNXO6FYBBUJVXUB734",
+  "contract": "CA6MFJ5MDMWESI6Z6S5EYZOJH442TE75FRUCKVBUFLU3E62CSMC6LLC5",
   "rpc": "https://soroban-testnet.stellar.org",
+  "backup": "https://soroban-rpc.testnet.stellar.gateway.fm",
   "passphrase": "Test SDF Network ; September 2015",
   "faucet": "https://friendbot.stellar.org",
   "explorer": "https://stellar.expert/explorer/testnet"

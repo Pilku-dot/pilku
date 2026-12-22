@@ -5,12 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Advertise | Pilku</title>
     <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
   </head>
   <body>
     <header class="top">
-      <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./rule.html">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <button type="button" id="me">Connect</button>
     </header>
 
     <main>
@@ -31,9 +33,9 @@
           <div class="ads" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
           <label class="field">Where the ad leads<input id="link" type="url" value="https://" maxlength="200" pattern="https://.+" required /></label>
-          <div class="row" id="connect"><button type="button" class="main" id="test" disabled>Use a test account</button><button type="button" id="wallet" disabled>Connect Varial wallet</button></div>
+          <div class="row" id="connect"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
           <button type="button" class="main" id="offer" hidden>Offer this ad</button>
-          <p class="soft" id="who">You need an account to pay. A test account needs no wallet. Pictures you offer become public on the test network, even refused ones.</p>
+          <p class="soft" id="who">You need an account to pay. A guest account needs no wallet. Pictures you offer become public on the test network, even refused ones.</p>
           <div id="result" aria-live="polite"></div>
         </section>
       </div>
@@ -44,7 +46,7 @@
       </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <footer>Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
     <script type="module" src="/src/space.js"></script>
   </body>
 </html>

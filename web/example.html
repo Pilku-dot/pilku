@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Example | Pilku</title>
     <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
   </head>
   <body>
     <header class="top">
-      <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html" aria-current="page">Example</a><a href="./owner.html">Your ad space</a><a href="./rule.html">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html" aria-current="page">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
     </header>
 
     <main>
@@ -42,6 +43,7 @@
           <div class="ads" id="ads" role="radiogroup" aria-label="Choose an ad"></div>
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
           <button type="button" class="main" id="offer" disabled>Offer this ad</button>
+          <p class="soft">Pictures you offer become public on the test network, even refused ones.</p>
           <div id="result" aria-live="polite"></div>
         </section>
       </div>
@@ -64,24 +66,13 @@
         </div>
       </section>
 
-      <section class="notes">
-        <h2>What to know</h2>
-        <ul>
-          <li>The AI runs inside the contract, in the same transaction as the payment. The page shows the exact pixels the contract saw.</li>
-          <li>It makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner.</li>
-          <li>It can’t read. An ad that only says “beer” can go up, so the owner can always take an ad down.</li>
-          <li>Everything here uses test money. Ads you offer, even refused ones, become public on the test network, so don’t upload private pictures.</li>
-          <li>An ad stays up for about a week at most. In this example anyone can take the space at once by paying the price. A real owner can guarantee a time.</li>
-        </ul>
-      </section>
-
       <section id="record" class="owner" hidden>
         <h2>Transactions</h2>
         <ol id="log"></ol>
       </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <footer>The AI makes mistakes and can’t read words. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner. An ad stays up for about a week at most. Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
     <script type="module" src="/src/example.js"></script>
   </body>
 </html>

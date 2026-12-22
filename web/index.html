@@ -4,21 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pilku</title>
-    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23101314'/><rect x='6' y='6' width='4' height='4' fill='%23ff4a2e'/></svg>" />
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI that the website’s owner can teach, and pays the website for the ads that go up." />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
   </head>
   <body>
     <header class="top">
-      <a class="name" href="./">Pilku</a>
-      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./rule.html">Your own rule</a><a href="https://github.com/martelaxe/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <button type="button" id="me">Connect</button>
     </header>
 
     <main>
       <section class="hero">
         <div>
-          <h1>An ad space for your website that refuses alcohol ads</h1>
+          <h1>An ad space for your website. You teach it which ads to accept.</h1>
           <p>Advertisers pay you directly. Before an ad goes up, a contract on Stellar looks at the picture with a small AI.</p>
-          <div class="row"><a class="button main" href="./owner.html">Open your ad space</a><a class="button" href="./example.html">Try the example</a></div>
+          <div class="row"><a class="button main" href="./owner.html">Open your ad space</a><a class="button" href="./teach.html">Teach the AI</a><a class="button" href="./example.html">Try the example</a></div>
         </div>
         <div class="site" role="img" aria-label="A website for kids with a lemonade ad in its ad space">
           <div class="bar"><i></i><i></i><i></i><span>Your website</span></div>
@@ -55,14 +57,21 @@
           <div><dt>No alcohol</dt><dd>Our rule. The AI decides the clear cases and you answer the rest.</dd></div>
           <div><dt>You</dt><dd>No AI. Every ad waits for your yes or no.</dd></div>
           <div>
-            <dt>Your own rule</dt>
+            <dt>What you teach</dt>
             <dd>
-              <p>A website about pets could accept only ads with dogs and cats. We made that one as an example, and it’s rule 2. A rule is a small AI, stored in the contract as data, so you don’t need a contract of your own:</p>
+              <p>Show the contract about 20 pictures that fit your website and 20 that don’t. It learns from them in one transaction, and from each answer you give later. You don’t need a graphics card or a terminal.</p>
+              <a class="button" href="./teach.html">Teach the AI</a>
+            </dd>
+          </div>
+          <div>
+            <dt>Your own AI</dt>
+            <dd>
+              <p>For more precise answers, train a small AI for one rule. A website about pets could accept only ads with dogs and cats. We made that one as an example. The AI is stored in our contract as data, so you don’t need a contract of your own:</p>
               <ol>
                 <li>Write what your rule is about.</li>
                 <li>Train the AI on your computer with our scripts. A large open model teaches it.</li>
-                <li>Add it to our contract and get its number.</li>
-                <li>Write that number in your ad space. The code on your website stays the same.</li>
+                <li>Add it to our contract.</li>
+                <li>Choose it by name in your ad space. The code on your website stays the same.</li>
               </ol>
               <p>Training needs an NVIDIA graphics card and some work in a terminal.</p>
               <a class="button" href="./rule.html">Make your own rule</a>
@@ -82,19 +91,9 @@
           </tbody>
         </table>
       </section>
-
-      <section class="split">
-        <h2>What to know</h2>
-        <ul class="text">
-          <li>The AI makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves, and about 3 in 10 ads waited for the owner.</li>
-          <li>It looks only at the picture. It can’t read words and doesn’t open the link. You can take any ad down at any time.</li>
-          <li>An ad stays up for about a week at most.</li>
-          <li>This is a prototype on Stellar’s test network. The money isn’t real.</li>
-        </ul>
-      </section>
     </main>
 
-    <footer>Pilku comes from the Finnish <i lang="fi">pilkku</i>, a dot. It runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>See the contract</a></footer>
+    <footer>The AI looks only at the picture and makes mistakes. In our test, about 4 of 100 photos with alcohol went up by themselves. An ad stays up for about a week at most, and the owner can take it down at any time. Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
     <script type="module" src="/src/home.js"></script>
   </body>
 </html>

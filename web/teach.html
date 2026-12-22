@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Teach the AI | Pilku</title>
+    <meta name="description" content="Show a Stellar contract pictures that fit your website and pictures that don’t. It learns from them and decides about new ads." />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="name" href="./"><img src="/icon.png" width="28" height="28" alt="" />Pilku</a>
+      <nav><a href="./example.html">Example</a><a href="./owner.html">Your ad space</a><a href="./teach.html" aria-current="page">Teach the AI</a><a href="./rule.html">Your own AI</a><a href="https://github.com/Pilku-dot/pilku" target="_blank" rel="noreferrer">Source code</a></nav>
+      <button type="button" id="me">Connect</button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <h1>Teach the AI</h1>
+        <p>Show the contract pictures that fit your website and pictures that don’t. It learns from them and decides about new ads. When it isn’t sure it asks you, and it learns from your answer too.</p>
+      </section>
+
+      <section id="connect" class="split">
+        <h2>Account</h2>
+        <div class="stack">
+          <div class="row"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
+          <p class="soft">What you teach belongs to your account. A guest account needs no wallet and is saved in this browser.</p>
+        </div>
+      </section>
+
+      <section class="split">
+        <div><h2>Show examples</h2><p class="soft">At least 5 of each. It gets better with about 20 of each. Use pictures that look like the ads you expect.</p></div>
+        <div class="stack">
+          <div class="row"><button type="button" id="sample" disabled>Use sample pictures for a website about flowers</button></div>
+          <div class="sides">
+            <div><h3>These fit <span class="soft" id="fits-count"></span></h3><div class="examples" id="fits"></div></div>
+            <div><h3>These don’t <span class="soft" id="other-count"></span></h3><div class="examples" id="other"></div></div>
+          </div>
+          <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden />
+          <button type="button" class="main" id="teach" disabled>Teach the contract</button>
+          <div id="message" aria-live="polite"></div>
+          <p class="soft">The contract’s AI describes each picture in 192 numbers. Only those numbers are stored, all in one transaction. To describe them, the pictures are sent to a public test server, but they don’t go on the ledger.</p>
+        </div>
+      </section>
+
+      <section class="split" id="learned" hidden>
+        <div><h2>Try it</h2><p class="soft" id="who"></p></div>
+        <div class="stack">
+          <p id="lessons"></p>
+          <div class="panel" id="try">
+            <div class="ads" id="ads" role="radiogroup" aria-label="Choose a picture"></div>
+            <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <div class="row"><button type="button" class="main" id="ask">Ask the contract</button></div>
+            <div id="result" aria-live="polite"></div>
+          </div>
+          <div class="row"><a class="button" href="./owner.html?taught=1">Use it in my ad space</a><button type="button" id="again">Forget everything</button></div>
+        </div>
+      </section>
+
+      <section class="split">
+        <h2>How often is it right?</h2>
+        <div class="stack">
+          <p class="text">We tried six rules it was never trained for: cars, coffee and tea, flowers, food, horses, and dogs and cats. We used 6,760 photos it had never seen, placed in made-up ads. These are averages, if it had to answer every time.</p>
+          <table>
+            <thead><tr><th>Examples of each kind</th><th>Right answers</th></tr></thead>
+            <tbody>
+              <tr><th>5</th><td>75%</td></tr>
+              <tr><th>20</th><td>81%</td></tr>
+              <tr><th>20, and then the owner answers the ones it isn’t sure about</th><td>83%</td></tr>
+            </tbody>
+          </table>
+          <p class="text">It doesn’t have to answer every time. With 20 examples of each kind, about 3 in 10 ads wait for you. About 9 in 100 ads that don’t fit still go up by themselves. You can take an ad down at any time.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>Runs on Stellar’s test network, with test money. <a id="contract" target="_blank" rel="noreferrer" hidden>Contract</a></footer>
+    <script type="module" src="/src/teach.js"></script>
+  </body>
+</html>

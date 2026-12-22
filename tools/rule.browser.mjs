@@ -45,11 +45,11 @@ try {
 
   // The rule that is already there needs no account to try.
   assert.equal(await ask("Beer"), "Refused");
-  await page.locator("#number").fill("999");
-  await press("Ask the AI");
-  await says("There is no such rule");
+  // The AI that owners teach is in the list of rules, but it can't decide alone.
+  await page.locator("#rules li", { hasText: "The AI that owners teach" }).waitFor(slow);
+  assert.equal(await page.locator("#number option", { hasText: "General" }).count(), 0);
 
-  await press("Use a test account");
+  await press("Try as a guest");
   await page.locator("#files").waitFor(slow);
   // A file of the wrong size never reaches the contract.
   await page.locator("#files").setInputFiles([{ name: "ai.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(9) }, { name: "ai.json", mimeType: "application/json", buffer: Buffer.from("{}") }]);
@@ -57,7 +57,7 @@ try {
   await says("The contract needs exactly 149,604");
   await page.locator("#files").setInputFiles(files);
   await press("Add the rule");
-  await says("Your rule is number");
+  await says(`“${name}” is in the contract.`);
   const number = await page.locator("#number").inputValue();
   assert.ok(Number(number) > 1);
   for (const [ad, expected] of [["Beer", beer], ["Lemonade", lemonade]]) {
@@ -69,17 +69,14 @@ try {
 
   // The ad space uses it, and advertisers see its name.
   await page.getByRole("link", { name: "Use it in my ad space" }).click();
-  await says(`Rule ${number} is ${name}.`);
+  await page.locator("#other:checked").waitFor(slow);
+  assert.equal(await page.locator("#number").inputValue(), number);
   await page.locator("#name").fill("Cellar Notes");
-  await page.locator("#number").fill("999");
-  await press("Open my ad space");
-  await says("There is no such rule");
-  await page.locator("#number").fill(number);
   await press("Open my ad space");
   await says("Your ad space is open.");
   await picture("rule-owner");
   await page.reload();
-  await says(`Rule ${number} is ${name}.`);
+  await page.locator("#other:checked").waitFor(slow);
   assert.equal(await page.locator("#number").inputValue(), number);
   await page.goto(new URL(await page.locator("#page").getAttribute("href"), page.url()).href);
   await says(`The rule here is “${name}”.`);
@@ -93,11 +90,10 @@ try {
   }
   await picture("rule-advertiser");
 
-  // Anyone can renew it with the number, and a small screen.
+  // Anyone can renew it, and a small screen.
   await page.goto(new URL("rule.html", url).href);
-  await page.locator("#old").fill(number);
-  await press("Renew for 30 days");
-  await says(`Rule ${number}, ${name}, is stored for 30 more days.`);
+  await page.getByRole("button", { name: `Renew ${name}`, exact: true }).last().click(slow);
+  await says(`“${name}” is stored for 30 days from today.`);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "small screen");
   await picture("phone-rule");
