@@ -144,16 +144,7 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 
 ## Limits
 
-- It looks only at the picture. It can't read, and a plain page that only says BEER went up in our tests. It doesn't open the ad's link.
-- It confuses some drinks. Dark iced coffee in a glass is often refused.
-- The picture depends on a server that keeps recent transactions. If none has it, the frame stays empty, and the contract still knows which picture it was.
-- An ad stays up for about a week at most. The owner can guarantee up to five days of it.
-- Taking an ad down does not return the payment.
-- One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
-- What an owner teaches is public, as numbers. An owner who taught something wrong can make a new fine-tuning.
-- Ad spaces can't be deleted. An owner can take the ad down, remove the code from the website and hide the space from the list.
-- Anyone can put a space in the list with any address. Nobody checks that the website is theirs, so advertisers should visit it and see whether the ad space is there.
-- A guest account lives in the browser that made it. Clearing the browser's data loses it.
+The AI makes mistakes, an ad stays up for about a week at most, and nobody checks who owns a website in the list. All the limits are in [LIMITS.md](LIMITS.md).
 
 ## Check it
 
