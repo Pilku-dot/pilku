@@ -122,7 +122,7 @@ All websites share one contract. A space belongs to the account that opened it, 
 - `look` returns the AI's answer without selling anything.
 - `see` returns what an AI notices in a picture, `add_taste` stores a fine-tuning made from the owner's examples, `teach` adds more, `forget` deletes it, and `ask` says what that owner would accept.
 
-An ad stays up for about a week, which is also how long Stellar's public test server keeps transactions. The advertiser pays the network fee even when the ad is refused.
+An ad stays up for about a week, which is also how long Stellar's public test server keeps transactions. A refused ad still costs its network fee.
 
 ### Rules are data
 
@@ -158,7 +158,7 @@ The example inbox contract has its own tests:
 cd examples/inbox && cargo test
 ```
 
-These use Chrome or Chromium. The first one opens two spaces, pastes the code of one into a website on another address and buys the ad. The second walks through the example. The third adds a trained AI and uses it in a space. The fourth makes two fine-tunings and uses one in a space. The last one connects a guest and a simulated Varial wallet.
+These use Chrome or Chromium. The first one opens two spaces, pastes the code of one into a website on another address and buys the ad. The second walks through the example. The third adds a trained AI and uses it in a space. The fourth makes two fine-tunings and uses one in a space. The last one connects a guest and a simulated Varial wallet, which refuses large transactions as the real one does, and pays for ads with it.
 
 ```bash
 cd web && npm run build && (npm run preview &) && sleep 3

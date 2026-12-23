@@ -62,6 +62,11 @@ export async function wallet() {
   const signTransaction = async (xdr, given) => checked(await varial.signTransaction(xdr, { ...given, networkPassphrase, address }));
   const party = new Party(address, await connect({ publicKey: address, signTransaction }));
   party.bids = BIDS.slice(1, 2); // One bid, so the wallet asks for one signature.
+  // Varial 5.55 fails to return a signed request of more than about 63,000 bytes, and one with a
+  // picture has about 100,000. So the owner of the wallet signs only the permission: this picture,
+  // this ad space, this payment. A helper account made here sends it and pays the network fee.
+  party.helper = () => account("helper", localStorage);
+  party.allow = async (entry) => checked(await varial.signAuthEntry(entry, { networkPassphrase, address }));
   return party;
 }
 
@@ -108,14 +113,18 @@ class Party {
    */
   async send(method, args, tries = 4) {
     const hashes = [];
+    const large = Object.values(args).some((value) => value?.length > 40000);
+    const helper = large && this.helper ? await this.helper() : null;
+    const { client } = helper ?? this;
     let place; // The account's next number. Stellar uses each number once, so a resend can't pay twice.
     for (const [i, fee] of this.bids.entries()) {
-      const call = await steady((server) => this.client[method](args, { fee, server })).catch((error) => {
+      const call = await steady((server) => client[method](args, { fee, server })).catch((error) => {
         if (!hashes.length) throw error; // Otherwise keep looking for the one already sent.
       });
       if (!hashes.length && call.result?.isErr?.()) throw new Error(call.result.unwrapErr().message);
       place ??= call.built.sequence;
       if (call?.built?.sequence === place) {
+        if (helper && call.needsNonInvokerSigningBy().includes(this.address)) await call.signAuthEntries({ address: this.address, signAuthEntry: this.allow });
         await call.sign();
         // If the connection drops here, the request may still have arrived, so keep looking for it.
         let sent = 0;

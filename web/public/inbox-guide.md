@@ -295,9 +295,9 @@ fn money(env: &Env) -> token::TokenClient<'_> {
 ```js
 // Speaks to the inbox contract from a web page. Needs @stellar/stellar-sdk and
 // @stellar/varial-sdk. All amounts are in stroops: 1 XLM is 10,000,000.
-import { contract, nativeToScVal, rpc } from "@stellar/stellar-sdk";
+import { Keypair, contract, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 
-export const TESTNET = { rpcUrl: "https://soroban-testnet.stellar.org", networkPassphrase: "Test SDF Network ; September 2015" };
+export const TESTNET = { rpcUrl: "https://soroban-testnet.stellar.org", networkPassphrase: "Test SDF Network ; September 2015", faucet: "https://friendbot.stellar.org" };
 export const ANSWERS = ["yes", "no", "not sure"];
 
 /** Asks the Varial wallet for the account. The wallet signs, so the page never sees a key. */
@@ -305,12 +305,12 @@ export async function connectWallet(network = TESTNET) {
   const varial = await import("@stellar/varial-sdk");
   const { address, error } = await varial.requestAccess();
   if (error) throw new Error(error.message);
-  const signTransaction = async (text, options) => {
-    const signed = await varial.signTransaction(text, { ...options, networkPassphrase: network.networkPassphrase, address });
+  const signer = (method) => async (text, options) => {
+    const signed = await varial[method](text, { ...options, networkPassphrase: network.networkPassphrase, address });
     if (signed.error) throw new Error(signed.error.message);
     return signed;
   };
-  return { address, signTransaction };
+  return { address, signTransaction: signer("signTransaction"), signAuthEntry: signer("signAuthEntry") };
 }
 
 /** What Pilku expects: the middle of the picture, 128 x 128, three bytes per pixel. */
@@ -327,12 +327,32 @@ export async function toPicture(file) {
 }
 
 /** The inbox contract, used by one account. */
-export async function inboxes(contractId, { address, signTransaction }, network = TESTNET) {
+export async function inboxes(contractId, { address, signTransaction, signAuthEntry }, network = TESTNET) {
   const allowHttp = network.rpcUrl.startsWith("http://");
-  const client = await contract.Client.from({ contractId, publicKey: address, signTransaction, allowHttp, ...network });
+  const connect = (signer) => contract.Client.from({ contractId, allowHttp, ...network, ...signer });
+  const client = await connect({ publicKey: address, signTransaction });
   const server = new rpc.Server(network.rpcUrl, { allowHttp });
   const send = async (name, values) => {
     const ready = await client[name](values, { fee: "1000000" });
+    return (await ready.signAndSend()).result.unwrap();
+  };
+  /**
+   * Varial 5.55 can't return a signed transaction of more than about 63,000 bytes, and one with a
+   * picture has about 100,000. So the wallet signs only the permission. A new test account sends
+   * the transaction and pays the network fee. This works on test networks, which have a faucet.
+   */
+  let helper;
+  const makeHelper = async () => {
+    const keys = Keypair.random();
+    const reply = await fetch(`${network.faucet}?addr=${keys.publicKey()}`);
+    if (!reply.ok) throw new Error("The test network couldn't create an account. Try again in a minute.");
+    return connect({ publicKey: keys.publicKey(), ...contract.basicNodeSigner(keys, network.networkPassphrase) });
+  };
+  const sendPicture = async (values) => {
+    if (!signAuthEntry) return send("send", values);
+    helper ??= makeHelper().catch((error) => ((helper = undefined), Promise.reject(error)));
+    const ready = await (await helper).send(values, { fee: "1000000" });
+    await ready.signAuthEntries({ address, signAuthEntry });
     return (await ready.signAndSend()).result.unwrap();
   };
   const read = async (name, values) => (await client[name](values)).result.unwrap();
@@ -340,7 +360,7 @@ export async function inboxes(contractId, { address, signTransaction }, network 
     /** `taste` is the number of the fine-tuning in Pilku. `days` is at most 5. Returns the inbox's number. */
     open: (taste, reward, days) => send("open", { owner: address, taste, reward: BigInt(reward), until: BigInt(Math.floor(Date.now() / 1000 + days * 86_400)) }),
     /** Returns "yes", "no" or "not sure". After a "no" nothing was stored. */
-    send: async (inbox, picture, link) => ANSWERS[await send("send", { inbox, sender: address, picture: Buffer.from(picture), link })],
+    send: async (inbox, picture, link) => ANSWERS[await sendPicture({ inbox, sender: address, picture: Buffer.from(picture), link })],
     pick: (inbox, number) => send("pick", { inbox, number }),
     close: (inbox) => send("close", { inbox }),
     inbox: (inbox) => read("inbox", { inbox }),

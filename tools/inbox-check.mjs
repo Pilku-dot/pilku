@@ -26,7 +26,7 @@ const net = ["--rpc-url", d.rpc, "--network-passphrase", d.passphrase, "--config
 const money = run(["contract", "id", "asset", "--asset", "native", ...net]);
 const id = run(["contract", "deploy", "--wasm", `${dir}/target/wasm32v1-none/release/inbox.wasm`, "--source", "deployer", ...net, "--", "--pilku", d.contract, "--money", money]);
 const { inboxes } = await import(`${dir}/inbox.js`);
-const network = { rpcUrl: d.rpc, networkPassphrase: d.passphrase };
+const network = { rpcUrl: d.rpc, networkPassphrase: d.passphrase, faucet: d.faucet };
 const party = async () => {
   const pair = Keypair.random();
   await fetch(`${d.faucet}?addr=${pair.publicKey()}`);
