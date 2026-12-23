@@ -26,8 +26,12 @@ const connect = (signer) => steady((server) => contract.Client.from({ ...options
 export const reader = async () => new Party(null, await connect({}));
 
 async function fund(address) {
-  const reply = await fetch(`${faucet}?addr=${address}`, { signal: AbortSignal.timeout(20000) });
-  if (!reply.ok) throw new Error("The test network couldn’t create an account. Try again in a minute.");
+  for (let tries = 3; tries; tries--) {
+    const reply = await fetch(`${faucet}?addr=${address}`, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+    // A late answer may still have brought the money.
+    if (reply?.ok || (await steady((server) => server.getAccountEntry(address), 2).catch(() => null))) return;
+  }
+  throw new Error("The test network couldn’t create an account. Try again in a minute.");
 }
 
 /** Makes a test account, or finds the one saved in this browser. Never ask a visitor for a key. */
@@ -97,8 +101,12 @@ class Party {
     return { hash };
   }
 
-  /** Signs and sends one call. Returns its value and transaction hash. */
-  async send(method, args) {
+  /**
+   * Signs and sends one call. Returns its value and transaction hash. If someone else changed the
+   * same thing at the same moment, such as the list of spaces, Stellar undoes this call. Then it's
+   * safe to repeat, and the contract says what is wrong if it can't work any more.
+   */
+  async send(method, args, tries = 4) {
     const hashes = [];
     let place; // The account's next number. Stellar uses each number once, so a resend can't pay twice.
     for (const [i, fee] of this.bids.entries()) {
@@ -121,6 +129,7 @@ class Party {
         const value = this.client.spec.funcResToNative(method, done.returnValue);
         return { value: value?.unwrap ? value.unwrap() : value, hash: done.txHash };
       }
+      if (done && tries > 1) return this.send(method, args, tries - 1);
       if (done) throw new Error(`Stellar didn’t complete this request. Check transaction ${done.txHash}.`);
     }
     throw new Error("The test network is very busy. Reload the page to see if the request arrived.");
