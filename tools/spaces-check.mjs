@@ -32,7 +32,7 @@ const o = owner.address;
 const fresh = await send(owner, "add_taste", { owner: o, name: "Fresh", rule: 2, lessons });
 const bar = await send(owner, "add_taste", { owner: o, name: "Bar", rule: 2, lessons: lessons.map(({ seen, fits }) => ({ seen, fits: !fits })) });
 assert.deepEqual([fresh, bar], [1, 2]);
-const terms = (name, judge) => ({ name, top: 500000000n, floor: 50000000n, fall: 172800n, hold: 0n, judge });
+const terms = (name, judge) => ({ name, top: 500000000n, floor: 50000000n, fall: 172800n, hold: 0n, judge, listed: false });
 assert.equal(await send(owner, "open", { owner: o, terms: terms("Garden Notes", { tag: "Taste", values: [fresh] }) }), 1);
 assert.equal(await send(owner, "open", { owner: o, terms: terms("Bar page", { tag: "Taste", values: [bar] }) }), 2);
 assert.equal(await send(owner, "open", { owner: o, terms: terms("Kids page", { tag: "Rule", values: [1] }) }), 3);

@@ -5,7 +5,7 @@ import { $, element, failure, soft } from "./dom.js";
 
 const CHOICE = "pilku-account"; // "wallet", or "test" for a guest.
 const ADDRESS = `pilku-${deployment.contract}-address`;
-const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
+export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 const balance = async (party) => `${Math.floor(await party.balance()).toLocaleString("en")} test XLM`;
 export const describe = async (party) => `${short(party.address)}, with ${await balance(party)}.`;
 

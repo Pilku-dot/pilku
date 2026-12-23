@@ -24,7 +24,7 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
      width="256" height="284" style="border:0" title="Advertisement"></iframe>
    ```
 
-3. Advertisers use the link under the ad. It opens your advertiser page, where they send a picture, the address of their website if they have one, and the payment.
+3. Advertisers find the space in the list of all ad spaces, or use the link under the ad. Both open your advertiser page, where they send a picture, the address of their website if they have one, and the payment.
 
 ## Fine-tune the AI
 
@@ -77,28 +77,28 @@ Open the address Vite prints. **Example** is the quickest way to see it work: it
 
 ## On Stellar testnet
 
-Contract [`CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ`](https://stellar.expert/explorer/testnet/contract/CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ)
+Contract [`CDW6R2PY2NJH4VJ7B2ZV4NP6B6SJWMMPBIAWPXMAN2GJGMQU6IG4VJVL`](https://stellar.expert/explorer/testnet/contract/CDW6R2PY2NJH4VJ7B2ZV4NP6B6SJWMMPBIAWPXMAN2GJGMQU6IG4VJVL)
 
 | What happened | Fee in test XLM |
 |---|---:|
-| [Owner fine-tunes the AI with 20 pictures](https://stellar.expert/explorer/testnet/tx/84e6e4d8e6e8bdb78c504dc0753a1eca24b81f31994b393f766657df2620a9cb) | 0.087 |
-| [Owner opens a space](https://stellar.expert/explorer/testnet/tx/bc916538f7103bcb17e3152046bce52879ae35cad4d51fd52522f809f6e0ee35) | 0.025 |
-| [Chair ad refused](https://stellar.expert/explorer/testnet/tx/3ea5afaa70a74f3de0bf9017cee3a821bf5fb770f47e88c0202a2db5745a2522) | 0.031 |
-| [Orange dahlia ad waits](https://stellar.expert/explorer/testnet/tx/1c1c49bd96e1dfde5a6c2d939f27c2f5fc9185bb8815d959ae3ceac811037ee9) | 0.059 |
-| [Owner says yes, and the AI learns](https://stellar.expert/explorer/testnet/tx/29a4e1f956d54f71738e96a76ebc2071e28edcdeba2f9adec2d1dd9d718cdcb7) | 0.026 |
-| [Red dahlia ad up, owner paid](https://stellar.expert/explorer/testnet/tx/687306b9ab58e0e62877baa6d7e75621661e53a37a0bad1eecc7f5857b27580d) | 0.032 |
-| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/5243f336fe1964bdd4c91cf29e533005cd7afd9d515eb5bfd6c44cb4e430a01f) | 0.001 |
+| [Owner fine-tunes the AI with 20 pictures](https://stellar.expert/explorer/testnet/tx/d98d671d66da5785d4d12db5a4251899ac515c330504f5b6e85ef0d8cf64b034) | 0.087 |
+| [Owner opens a space](https://stellar.expert/explorer/testnet/tx/170637a1e6d4828d468aec7442a86ca7fac9e0be4e0afa29654855b31e5f113b) | 0.027 |
+| [Chair ad refused](https://stellar.expert/explorer/testnet/tx/cfd1e7c139cd724f12c2616c8bfb2e46dd9aff234b0555bdf2033550cc205553) | 0.031 |
+| [Orange dahlia ad waits](https://stellar.expert/explorer/testnet/tx/4cf0634aba25a159546b4d3195eccbbb34fd7b79abfb3010b9ca4513156b00d2) | 0.059 |
+| [Owner says yes, and the AI learns](https://stellar.expert/explorer/testnet/tx/95651bef0584f6833ac0b6cade75d6f843796930fec08a6a34efd89d634d86d6) | 0.026 |
+| [Red dahlia ad up, owner paid](https://stellar.expert/explorer/testnet/tx/be755cec0a43db99ff56f86add242ad498177bac752326375613339e23783789) | 0.032 |
+| [Owner says no, payment returned](https://stellar.expert/explorer/testnet/tx/cc1bc6d701afcd34ee7dce99a4a1e822ee0ad3ecb75a11fcbd5b419938c9e46e) | 0.001 |
 
-These are from December 22, 2026. Storage costs more when the whole network holds more data, so fees can vary.
+These are from December 23, 2026, in UTC. Storage costs more when the whole network holds more data, so fees can vary.
 
-The deployed code has the SHA-256 hash `a6f546a4f4de64fbd161c6a95c6f87c82cc6d6c31667e99e9eb97828c9ec6ed0`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
+The deployed code has the SHA-256 hash `b78807abaedce1909b9ff6aab0f3be25512ea00f3d6dce47c11048edfe06292c`. To compare it with this repository, use [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30.1.0 and rustup:
 
 ```bash
 cd contract && stellar contract build && sha256sum target/wasm32v1-none/release/pilku.wasm
 ```
 
 ```bash
-stellar contract fetch --id CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ --network testnet --out-file live.wasm && sha256sum live.wasm
+stellar contract fetch --id CDW6R2PY2NJH4VJ7B2ZV4NP6B6SJWMMPBIAWPXMAN2GJGMQU6IG4VJVL --network testnet --out-file live.wasm && sha256sum live.wasm
 ```
 
 ## How it works
@@ -111,7 +111,7 @@ The contract doesn't store the picture, because storage is what costs most on St
 
 All websites share one contract. A space belongs to the account that opened it, and payments go from the advertiser to that account in the same transaction. Only ads that wait leave money in the contract.
 
-- `open` creates a space for the caller and returns its number. `change` changes its terms, and an ad that is up keeps its guaranteed time.
+- `open` creates a space for the caller and returns its number. `change` changes its terms, and an ad that is up keeps its guaranteed time. If the owner wants, the contract also adds the space to a list that advertisers can read, with `listings` and `listing`.
 - `offer` sends an ad, its link and a payment that covers the price. For an ad without a website, the link is only `https://`. The change comes back in the same transaction.
 - `accept` and `decline` are the owner's answers to an ad that waits. A yes brings the picture again, so it can be read for one more week, and the contract checks that it's the same one.
 - `withdraw` lets an advertiser stop waiting and take the payment back at any time.
@@ -147,7 +147,8 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 - Taking an ad down does not return the payment.
 - One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
 - What an owner teaches is public, as numbers. An owner who taught something wrong can make a new fine-tuning.
-- Ad spaces can't be deleted. An owner can take the ad down and remove the code from the website.
+- Ad spaces can't be deleted. An owner can take the ad down, remove the code from the website and hide the space from the list.
+- Anyone can put a space in the list with any name. Nobody checks that the website exists.
 - A guest account lives in the browser that made it. Clearing the browser's data loses it.
 
 ## Check it

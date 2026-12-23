@@ -150,7 +150,7 @@ async function numbered(name, ...first) {
       const number = scValToNative(key.contractData.key).at(-1);
       if (left > 0) all.push({ number, ...scValToNative(val.contractData.val), until: new Date(Date.now() + left * 5000) });
     }
-    if (entries.length < keys.length) return all.sort((a, b) => a.number - b.number);
+    if (!entries.length) return all.sort((a, b) => a.number - b.number);
   }
 }
 
@@ -158,6 +158,24 @@ async function numbered(name, ...first) {
 export const rules = () => numbered("Rule");
 /** What an account taught. */
 export const tastes = (owner) => numbered("Taste", owner);
+
+/** Every ad space whose owner wants it in the list, the newest first. */
+export async function listings() {
+  const lines = (await numbered("Listing")).reverse();
+  const all = [];
+  for (let from = 0; from < lines.length; from += 100) {
+    const some = lines.slice(from, from + 100);
+    const { entries, latestLedger } = await steady((server) => server.getLedgerEntries(...some.map(({ owner, space }) => stored("Space", owner, space))));
+    const found = new Map(entries.filter((one) => one.liveUntilLedgerSeq > latestLedger).map(({ key, val }) => [scValToNative(key.contractData.key).slice(1).join(), scValToNative(val.contractData.val)]));
+    for (const { owner, space: number } of some) {
+      const space = found.get([owner, number].join());
+      if (!space?.terms.listed) continue;
+      const [tag, ...values] = space.terms.judge;
+      all.push({ ...space, owner, number, terms: { ...space.terms, judge: { tag, values } } });
+    }
+  }
+  return all;
+}
 
 /** The contract and its code. */
 async function ownKeys(server) {

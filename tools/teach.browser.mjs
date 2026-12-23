@@ -77,6 +77,7 @@ try {
   assert.equal(await owner.locator("#which").evaluate((list) => list.selectedOptions[0].text), "Flowers");
   await owner.locator("#name").fill("Garden Notes");
   await owner.locator("#hold").fill("0");
+  await owner.locator("#listed").uncheck();
   await press(owner, "Create the ad space");
   await says(owner, "Your ad space is ready.");
   await advertiser.goto(new URL(await owner.locator("#page").getAttribute("href"), url).href);

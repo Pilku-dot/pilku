@@ -50,9 +50,19 @@ try {
   await visitor.goto(address);
   const frame = visitor.frameLocator("iframe");
   await frame.getByText("This ad space is free").waitFor(slow);
-  await advertiser.goto(await frame.getByText("Advertise here").getAttribute("href").then((href) => new URL(href, url).href));
-  await says(advertiser, "Advertise on Paper Boats");
+  const page = new URL(await frame.getByText("Advertise here").getAttribute("href"), url).href;
+
+  // Someone with another account finds it in the list of all spaces, without that link.
+  const listed = (who) => who.locator("#every li").filter({ has: who.locator(`a[href$="${new URL(page).search}"]`) });
+  await advertiser.goto(new URL("owner.html", url).href);
+  await listed(advertiser).waitFor(slow);
+  assert.match(await listed(advertiser).textContent(), /^Paper BoatsFree, for .* test XLM nowAI: No alcohol\. Owner: G/);
   await press(advertiser, "Try as a guest");
+  await says(advertiser, "You don’t have any yet.");
+  await picture(advertiser, "all-spaces");
+  await listed(advertiser).getByRole("link", { name: "Buy it" }).click();
+  assert.equal(advertiser.url(), page);
+  await says(advertiser, "Advertise on Paper Boats");
   const offer = async (ad, link, answer) => {
     await advertiser.getByRole("radio", { name: ad }).click();
     await advertiser.locator("#link").fill(link);
@@ -86,17 +96,18 @@ try {
   await picture(visitor, "website");
 
   // The list shows both: a second space has its own terms, and no ad.
-  await owner.getByRole("link", { name: "All ad spaces" }).click();
+  await owner.getByRole("link", { name: "Back to ad spaces" }).click();
   await owner.locator("#spaces canvas").waitFor(slow);
   await says(owner, "1 ad waits for you");
   await owner.getByRole("link", { name: "Create an ad space" }).click();
   await owner.locator("#name").fill("Garden Notes");
   await owner.locator("#top").fill("80");
+  await owner.locator("#listed").uncheck();
   await owner.locator("#person").check();
   await press(owner, "Create the ad space");
   await says(owner, "Your ad space is ready.");
   assert.match(owner.url(), /#2$/);
-  await owner.getByRole("link", { name: "All ad spaces" }).click();
+  await owner.getByRole("link", { name: "Back to ad spaces" }).click();
   await owner.locator("#spaces li").nth(1).waitFor(slow);
   await owner.locator("#spaces canvas").waitFor(slow);
   assert.match(await owner.locator("#spaces li").nth(1).innerText(), /Garden Notes[\s\S]*You decide/);
@@ -119,12 +130,20 @@ try {
 
   // New terms: the owner decides on everything, with no guaranteed time.
   await owner.locator("#hold").fill("0");
+  await owner.locator("#listed").uncheck();
   await owner.locator("#person").check();
   await press(owner, "Save the changes");
   await says(owner, "Saved.");
   await owner.reload();
   await owner.locator("#person:checked").waitFor(slow);
   assert.equal(await owner.locator("#hold").inputValue(), "0");
+
+  // It isn't in the list of all spaces any more, and still works for whoever has the link.
+  await advertiser.goto(new URL("owner.html#all", url).href);
+  await advertiser.locator("#every li").or(advertiser.getByText("There are none yet.")).first().waitFor(slow);
+  assert.equal(await listed(advertiser).count(), 0);
+  await advertiser.goto(page);
+  await says(advertiser, "Advertise on Paper Boats");
 
   // A link without a space, and a small screen.
   await visitor.goto(new URL("space.html", url).href);

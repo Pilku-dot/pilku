@@ -22,7 +22,7 @@ can go back after the date they promised.
 ## Facts
 
 - Network: `Test SDF Network ; September 2015`, RPC `https://soroban-testnet.stellar.org`
-- Pilku's contract: `CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ`
+- Pilku's contract: `CDW6R2PY2NJH4VJ7B2ZV4NP6B6SJWMMPBIAWPXMAN2GJGMQU6IG4VJVL`
 - The question: `ask(owner: Address, taste: u32, picture: Bytes) -> (Answer, i32)`. It is free
   to read, needs no signature, and changes nothing. `taste` is the number of the fine-tuning.
 - The answer: 0 is yes, 1 is no, 2 is not sure. It is not sure until the owner has shown at
@@ -381,7 +381,7 @@ only pays for this:
 stellar keys generate inbox-deployer --network testnet --fund
 stellar contract deploy --wasm target/wasm32v1-none/release/inbox.wasm \
   --source inbox-deployer --network testnet -- \
-  --pilku CDB27LDBSG6MDDIGYOJFN4K35ZPJ76IAMURXZ44INHN4HYOTLGI3WMXZ \
+  --pilku CDW6R2PY2NJH4VJ7B2ZV4NP6B6SJWMMPBIAWPXMAN2GJGMQU6IG4VJVL \
   --money $(stellar contract id asset --asset native --network testnet)
 ```
 

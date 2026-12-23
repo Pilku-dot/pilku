@@ -16,7 +16,7 @@
     </header>
 
     <main>
-      <p id="back" class="back" hidden><a href="#">All ad spaces</a></p>
+      <p id="back" class="back" hidden><a href="#">Back to ad spaces</a></p>
       <section class="intro">
         <h1 id="title">Ad spaces</h1>
         <p id="lead">An ad space is a place on your website that advertisers pay for. Create one, then paste its code into your page.</p>
@@ -40,6 +40,15 @@
         </div>
       </section>
 
+      <section class="split" id="all">
+        <div><h2>All ad spaces</h2><p class="soft">Everyone’s, the newest first. Buy one to show your picture on that website.</p></div>
+        <div class="stack">
+          <ul class="cards every" id="every"></ul>
+          <p class="soft" id="found" aria-live="polite">Looking for ad spaces</p>
+          <button type="button" id="more" hidden>Show more</button>
+        </div>
+      </section>
+
       <div id="opened" hidden>
         <section class="split">
           <h2>Put it on your website</h2>
@@ -47,7 +56,7 @@
             <p>Paste this where the ad should be.</p>
             <pre><code id="code"></code></pre>
             <div class="row"><button type="button" class="main" id="copy">Copy the code</button><a class="button" id="page" target="_blank">Open your advertiser page</a></div>
-            <p class="soft">On your advertiser page, people send a picture, a link and the payment. “Advertise here”, under the ad, leads to it.</p>
+            <p class="soft">On your advertiser page, people send a picture and the payment. “Advertise here”, under the ad, leads to it.</p>
           </div>
         </section>
         <section class="split">
@@ -76,6 +85,9 @@
               <select id="which" aria-label="Which AI"></select>
               <p class="soft">Is yours missing? <a href="./teach.html">Fine-tune our AI</a> with a few pictures, or <a href="./rule.html">train one</a>.</p>
             </div>
+          </fieldset>
+          <fieldset class="wide">
+            <label><input type="checkbox" id="listed" checked /><span>Show it in the list of all ad spaces<small class="soft">Advertisers can find it there without your link.</small></span></label>
           </fieldset>
           <div class="wide"><button class="main" id="save">Create the ad space</button></div>
         </form>

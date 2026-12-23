@@ -78,6 +78,7 @@ try {
   await page.locator("#save:enabled").waitFor(slow);
   assert.equal(await page.locator("#which").inputValue(), id);
   await page.locator("#name").fill("Cellar Notes");
+  await page.locator("#listed").uncheck();
   await press("Create the ad space");
   await says("Your ad space is ready.");
   await picture("rule-owner");

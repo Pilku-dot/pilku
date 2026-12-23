@@ -1,12 +1,14 @@
-import { XLM, contractUrl, toBytes } from "./chain.js";
+import { XLM, contractUrl, listings, rules, toBytes } from "./chain.js";
 import { fill, idOf, judgeOf, nameOf, readAis } from "./ais.js";
-import { connect } from "./connect.js";
+import { connect, short } from "./connect.js";
 import { $, AD_BYTES, current, element, failure, held, price, question, queue, reply, soft, span, tickQuestions, waiting, xlm } from "./page.js";
 
 const HOUR = 3600;
 let me;
 let ais = {};
 let spaces = [];
+let every = []; // Everyone's spaces.
+let most = 12; // How many of them to show.
 let busy = false;
 const say = (...nodes) => $("message").replaceChildren(...nodes);
 const waitFor = (text) => say(element("p", { className: "busy" }, text));
@@ -22,7 +24,7 @@ function state(space) {
 
 /** The parts that change every second. */
 function tick() {
-  for (const space of spaces) if (space.line) space.line.textContent = state(space);
+  for (const space of [...spaces, ...every]) if (space.line) space.line.textContent = state(space);
   const space = open();
   if (!space) return;
   $("lead").textContent = `${state(space)}.`;
@@ -61,9 +63,40 @@ function card(space) {
   );
 }
 
+/** Everyone's spaces. Needs no account. */
+function drawAll() {
+  $("all").hidden = !["", "all"].includes(at());
+  $("every").replaceChildren(
+    ...every.slice(0, most).map((space) => {
+      const { owner, number, terms: { name, judge } } = space;
+      const who = { Owner: () => "The owner decides", Rule: (rule) => `AI: ${space.rule ?? `rule ${rule}`}`, Taste: () => "AI fine-tuned by the owner" }[judge.tag](...judge.values);
+      space.line = soft(state(space));
+      return element("li", {},
+        element("div", {}, element("h3", {}, name), space.line, soft(`${who}. Owner: ${owner === me?.address ? "you" : short(owner)}`)),
+        element("a", { className: "button", href: `./space.html?owner=${owner}&space=${number}` }, held(space) ? "See it" : "Buy it"),
+      );
+    }),
+  );
+  $("more").hidden = every.length <= most;
+}
+
+async function refreshAll() {
+  try {
+    const [found, names] = await Promise.all([listings(), rules()]);
+    every = found.map((space) => ({ ...space, rule: names.find(({ number }) => space.terms.judge.tag === "Rule" && number === space.terms.judge.values[0])?.name }));
+    $("found").hidden = every.length > 0;
+    $("found").textContent = "There are none yet.";
+    drawAll();
+  } catch (error) {
+    $("found").hidden = false;
+    $("found").replaceChildren(failure(error));
+  }
+}
+
 function draw() {
   const space = open();
   const making = at() === "new";
+  drawAll();
   $("list").hidden = !!space || making;
   $("back").hidden = !space && !making;
   $("opened").hidden = !space;
@@ -105,6 +138,7 @@ async function refresh() {
   spaces = await Promise.all(numbers.map(async (number) => ({ number, ...(await me.read("space", { owner: me.address, space: number })) })));
   draw();
   if (open()) return drawOpen(open());
+  refreshAll();
   await Promise.all(spaces.map(details));
   if (!open()) draw();
 }
@@ -122,7 +156,8 @@ function fillForm() {
   $("terms").reset();
   $("save").textContent = space ? "Save the changes" : "Create the ad space";
   if (!space) return choose(new URLSearchParams(location.search).get("ai") ?? $("which").options[0].value);
-  const { name, top, floor, fall, hold, judge } = space.terms;
+  const { name, top, floor, fall, hold, judge, listed } = space.terms;
+  $("listed").checked = listed;
   Object.assign($("name"), { value: name });
   $("top").value = Number(top) / XLM;
   $("floor").value = Number(floor) / XLM;
@@ -143,6 +178,7 @@ async function formTerms() {
     fall: BigInt(Math.round(n("fall") * HOUR)),
     hold: BigInt(Math.round(n("hold") * HOUR)),
     judge,
+    listed: $("listed").checked,
   };
 }
 
@@ -170,7 +206,12 @@ $("copy").onclick = async () => {
   $("copy").textContent = "Copied";
   setTimeout(() => ($("copy").textContent = "Copy the code"), 2000);
 };
+$("more").onclick = () => {
+  most += 12;
+  drawAll();
+};
 window.onhashchange = async () => {
+  drawAll();
   if (!me) return;
   say();
   fillForm();
@@ -191,4 +232,6 @@ connect(
   (error) => say(failure(error)),
   () => waitFor("Getting your account"),
 );
+drawAll();
+refreshAll();
 setInterval(tick, 1000);

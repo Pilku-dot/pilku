@@ -3,7 +3,7 @@ import { $, NO_ALCOHOL, chooser, current, element, failure, offer, price, questi
 
 const AI = { tag: "Rule", values: [NO_ALCOHOL] };
 // Ten minutes from 50 to 5 XLM, and no guaranteed time, so a visitor can try every ad.
-const TERMS = { name: "Craft Corner", top: BigInt(50 * XLM), floor: BigInt(5 * XLM), fall: 600n, hold: 0n, judge: AI };
+const TERMS = { name: "Craft Corner", top: BigInt(50 * XLM), floor: BigInt(5 * XLM), fall: 600n, hold: 0n, judge: AI, listed: false };
 const SPACE = 1; // The owner's first space.
 let buyer, owner, space;
 let busy = false;
