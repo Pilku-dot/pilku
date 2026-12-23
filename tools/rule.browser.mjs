@@ -77,7 +77,7 @@ try {
   await page.getByRole("link", { name: "Use it in an ad space" }).click();
   await page.locator("#save:enabled").waitFor(slow);
   assert.equal(await page.locator("#which").inputValue(), id);
-  await page.locator("#name").fill("Cellar Notes");
+  await page.locator("#name").fill("example.com/cellar");
   await page.locator("#listed").uncheck();
   await press("Create the ad space");
   await says("Your ad space is ready.");

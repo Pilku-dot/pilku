@@ -45,7 +45,7 @@ button.quiet { min-height: 0; padding: 6px 0; border: 0; background: none; font-
 form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; }
 form .wide { grid-column: 1 / -1; }
 form > label, .field { display: grid; gap: 5px; font-size: 15px; font-weight: 600; }
-.field .soft { font-weight: 400; }
+label > .soft { font-weight: 400; }
 select, input:not([type=radio], [type=checkbox]) { font: inherit; font-weight: 400; color: inherit; background: var(--deep); border: 1.5px solid var(--edge); border-radius: 4px; padding: 9px 12px; min-height: 46px; width: 100%; }
 input::placeholder { color: #93a7c6; opacity: 1; }
 input[type=file] { padding: 8px; }

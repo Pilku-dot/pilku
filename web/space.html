@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Advertise | Pilku</title>
-    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI that the website’s owner can teach, and pays the website for the ads that go up." />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
   </head>
@@ -27,6 +27,7 @@
           <h2>In the space now</h2>
           <figure class="spot"><div id="ad"></div><figcaption><b id="price"></b><span id="falls"></span></figcaption></figure>
           <p class="soft" id="hold"></p>
+          <p class="soft" id="visit" hidden>Visit the website before you pay, and check that this ad space is on it. Pilku doesn’t check who owns it.</p>
         </section>
 
         <section class="panel">
@@ -38,7 +39,7 @@
             <div class="ads" id="samples"></div>
           </div>
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden />
-          <label class="field" for="link">Your website (optional)<input id="link" inputmode="url" autocomplete="url" placeholder="example.com" maxlength="190" aria-describedby="click" /><span class="soft" id="click">It opens when someone clicks your ad. Leave it empty if you don’t have one.</span></label>
+          <label class="field" for="link">Your website (optional)<input id="link" inputmode="url" autocomplete="url" maxlength="190" aria-describedby="click" /><span class="soft" id="click">It opens when someone clicks your ad. Leave it empty if you don’t have one.</span></label>
           <div class="row" id="connect"><button type="button" class="main" id="wallet" disabled>Connect Varial wallet</button><button type="button" id="test" disabled>Try as a guest</button></div>
           <button type="button" class="main" id="offer" hidden>Offer this ad</button>
           <p class="soft" id="who">You need an account to pay. A guest account needs no wallet. Pictures you offer become public on the test network, even refused ones.</p>

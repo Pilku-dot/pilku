@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Ad spaces | Pilku</title>
-    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI, refuses alcohol and pays the website for the ads that go up." />
+    <meta name="description" content="Ad spaces for websites. A contract on Stellar looks at each ad with a small AI that the website’s owner can teach, and pays the website for the ads that go up." />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="apple-touch-icon" href="/icon.png" />
   </head>
@@ -42,7 +42,7 @@
       </section>
 
       <section class="split" id="all">
-        <div><h2>All ad spaces</h2><p class="soft">Everyone’s, the newest first. Buy one to show your picture on that website.</p></div>
+        <div><h2>All ad spaces</h2><p class="soft">Everyone’s, the newest first. Visit a website first, then buy its space to show your picture there.</p></div>
         <div class="stack">
           <ul class="cards every" id="every"></ul>
           <p class="soft" id="found" aria-live="polite">Looking for ad spaces</p>
@@ -73,7 +73,7 @@
       <section class="split" id="settings" hidden>
         <h2>Settings</h2>
         <form id="terms">
-          <label class="wide">Website name<input id="name" required maxlength="60" placeholder="Craft Corner" autocomplete="off" /></label>
+          <label class="wide">Your website’s address<input id="name" required maxlength="190" inputmode="url" placeholder="your-website.com" autocomplete="url" aria-describedby="where" /><small class="soft" id="where">Advertisers visit it before they buy.</small></label>
           <label>Starting price, test XLM<input id="top" type="number" required min="0.1" max="1000000" step="any" value="50" /></label>
           <label>Lowest price, test XLM<input id="floor" type="number" required min="0.1" max="1000000" step="any" value="5" /></label>
           <label>Hours to fall to the lowest price<input id="fall" type="number" required min="0.1" max="8760" step="any" value="48" /></label>

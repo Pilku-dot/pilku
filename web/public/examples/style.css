@@ -1,0 +1,21 @@
+/* The three example websites. They know nothing about Pilku except the code in their pages. */
+* { box-sizing: border-box; }
+body { --top: #2f5a3a; margin: 0; background: #f6f3ea; color: #23301f; font: 18px/1.6 system-ui, sans-serif; }
+.craft { --top: #a8452c; background: #fbf4e6; color: #35231c; }
+.cats { --top: #4c4470; background: #f3f1f7; color: #292535; }
+header { background: var(--top); color: #f8f5ec; padding: 26px 48px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+header b { font: 700 38px/1 Georgia, "DejaVu Serif", serif; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 48px; padding: 36px 48px; max-width: 1180px; margin: auto; }
+h1 { font: 700 34px/1.15 Georgia, "DejaVu Serif", serif; margin: 0 0 14px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+p { margin: 0 0 14px; max-width: 60ch; }
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 18px; }
+.cats .photos { grid-template-columns: repeat(2, 1fr); }
+.photos img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+iframe { display: block; }
+footer { padding: 18px 48px 40px; font-size: 15px; max-width: 1180px; margin: auto; }
+footer a { color: inherit; }
+@media (max-width: 760px) {
+  header, main, footer { padding-inline: 20px; }
+  main { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}

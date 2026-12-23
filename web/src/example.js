@@ -1,4 +1,5 @@
 import { XLM, account, contractUrl, toBytes, txUrl } from "./chain.js";
+import { NO_SITE } from "./find.js";
 import { $, NO_ALCOHOL, checking, chooser, current, element, failure, offer, price, question, queue, reply, ruleOf, samples, soft, tickQuestions, verdict, verdictName, xlm } from "./page.js";
 
 const AI = { tag: "Rule", values: [NO_ALCOHOL] };
@@ -65,7 +66,7 @@ $("offer").onclick = () => {
   act(
     () => {
       rule = ruleOf(space);
-      return offer(buyer, owner.address, SPACE, space, toBytes(ad), "https://example.com");
+      return offer(buyer, owner.address, SPACE, space, toBytes(ad), NO_SITE);
     },
     ({ value }) => `${name}: ${verdictName(value, rule).toLowerCase()}`,
     ({ value, score }) => verdict(value, rule, score),

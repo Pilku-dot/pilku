@@ -1,7 +1,7 @@
 import { XLM, contractUrl, listings, rules, toBytes } from "./chain.js";
 import { fill, idOf, judgeOf, nameOf, readAis } from "./ais.js";
 import { connect, short } from "./connect.js";
-import { $, AD_BYTES, current, element, failure, held, price, question, queue, reply, soft, span, tickQuestions, waiting, xlm } from "./page.js";
+import { $, AD_BYTES, current, element, failure, held, nameOfSpace, price, question, queue, readable, reply, siteLink, soft, span, tickQuestions, waiting, website, xlm } from "./page.js";
 
 const HOUR = 3600;
 let me;
@@ -58,7 +58,7 @@ function card(space) {
   space.line = soft(state(space));
   return element("li", {},
     drawn ?? element("div", { className: "empty" }, space.shown ? "" : "No ad"),
-    element("div", {}, element("h3", {}, terms.name), space.line, soft(id ? `AI: ${nameOf(ais, id)}` : "You decide"), ...(asks ? [element("p", { className: "soon" }, `${asks} ${asks === 1 ? "ad waits" : "ads wait"} for you`)] : [])),
+    element("div", {}, element("h3", {}, nameOfSpace(terms.name)), space.line, soft(id ? `AI: ${nameOf(ais, id)}` : "You decide"), ...(asks ? [element("p", { className: "soon" }, `${asks} ${asks === 1 ? "ad waits" : "ads wait"} for you`)] : [])),
     element("a", { className: "button", href: `#${number}` }, "Open"),
   );
 }
@@ -72,7 +72,7 @@ function drawAll() {
       const who = { Owner: () => "The owner decides", Rule: (rule) => `AI: ${space.rule ?? `rule ${rule}`}`, Taste: () => "AI fine-tuned by the owner" }[judge.tag](...judge.values);
       space.line = soft(state(space));
       return element("li", {},
-        element("div", {}, element("h3", {}, name), space.line, soft(`${who}. Owner: ${owner === me?.address ? "you" : short(owner)}`)),
+        element("div", {}, element("h3", {}, siteLink(name)), space.line, soft(`${who}. Owner: ${owner === me?.address ? "you" : short(owner)}`)),
         element("a", { className: "button", href: `./space.html?owner=${owner}&space=${number}` }, held(space) ? "See it" : "Buy it"),
       );
     }),
@@ -101,7 +101,7 @@ function draw() {
   $("back").hidden = !space && !making;
   $("opened").hidden = !space;
   $("settings").hidden = !space && !making;
-  $("title").textContent = space ? space.terms.name : making ? "New ad space" : "Ad spaces";
+  $("title").textContent = space ? nameOfSpace(space.terms.name) : making ? "New ad space" : "Ad spaces";
   $("lead").textContent = making ? "Choose your prices and who decides. Then you get the code for your website." : "An ad space is a place on your website that advertisers pay for. Create one, then paste its code into your page.";
   $("spaces").replaceChildren(...spaces.map(card));
   $("none").hidden = spaces.length > 0;
@@ -172,7 +172,7 @@ async function formTerms() {
   const judge = judgeOf($("ai").checked && $("which").value);
   if (judge.tag === "Rule") await me.read("look", { rule: judge.values[0], ad: toBytes(new Uint8Array(AD_BYTES)) }); // Fails if part of its AI is missing.
   return {
-    name: $("name").value.trim(),
+    name: readable(website($("name").value.trim())),
     top: BigInt(Math.round(n("top") * XLM)),
     floor: BigInt(Math.round(n("floor") * XLM)),
     fall: BigInt(Math.round(n("fall") * HOUR)),
@@ -185,6 +185,9 @@ async function formTerms() {
 $("terms").onsubmit = (event) => {
   event.preventDefault();
   if (Number($("floor").value) > Number($("top").value)) return say(failure(new Error("The lowest price must not be above the starting price.")));
+  const address = website($("name").value.trim());
+  if (!address) return say(failure(new Error("That website’s address doesn’t work. Copy it from your browser.")));
+  if (new TextEncoder().encode(readable(address)).length > 60) return say(failure(new Error("That address is too long. Use one with at most 60 characters.")));
   const owner = me.address;
   const space = open();
   if (space) return act(async () => me.send("change", { owner, space: space.number, terms: await formTerms() }), "Saving the changes", "Saved. The price starts from the top again.");

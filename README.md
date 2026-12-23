@@ -2,7 +2,9 @@
 
 # Pilku
 
-Pilku gives any website an ad space that looks at each ad before selling itself. The owner can teach it which ads to accept, with a few pictures. The owner pastes one line of HTML. Advertisers pay the owner directly in XLM. A contract on Stellar runs a small AI on the ad's pixels, in the same transaction as the payment.
+Pilku gives any website an ad space that looks at each ad before selling itself. The owner can teach it which ads to accept, with a few pictures. The owner pastes one line of HTML. Advertisers pay the owner directly in XLM.
+
+In Stellar, we can put a picture, an AI and a payment in a single transaction. We used that to build Pilku: the contract looks at the picture, and if it fits, the owner is paid in that same moment.
 
 | The AI sees | The ad | The payment |
 |---|---|---|
@@ -16,7 +18,7 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
 
 ## Connect a website
 
-1. On **Ad spaces**, connect the [Varial](https://varialwallet.com) wallet (called Freighter until 2026) or try as a guest. Create an ad space, set its prices and choose who decides: you, or an AI. An account can have many spaces.
+1. On **Ad spaces**, connect the [Varial](https://varialwallet.com) wallet (called Freighter until 2026) or try as a guest. Create an ad space with your website's address, set its prices and choose who decides: you, or an AI. An account can have many spaces.
 2. Paste the code it gives you into your page. The frame uses about 3 KB of JavaScript and no server of ours: it reads the ad from Stellar. Your website must use https.
 
    ```html
@@ -24,7 +26,9 @@ The name comes from the Finnish *pilkku*, a dot, with one k left out.
      width="256" height="284" style="border:0" title="Advertisement"></iframe>
    ```
 
-3. Advertisers find the space in the list of all ad spaces, or use the link under the ad. Both open your advertiser page, where they send a picture, the address of their website if they have one, and the payment.
+3. Advertisers find the space in the list of all ad spaces, where they can visit your website first, or use the link under the ad. Both open your advertiser page, where they send a picture, the address of their website if they have one, and the payment.
+
+Three example websites, made by us, show how it looks: [Garden Notes](https://pilku.vercel.app/garden-notes), [Craft Corner](https://pilku.vercel.app/craft-corner) and [My Cat's Page](https://pilku.vercel.app/my-cats-page). They are plain HTML with the code pasted in.
 
 ## Fine-tune the AI
 
@@ -126,7 +130,7 @@ The [AI](contract/src/model.rs) uses whole numbers only, so every computer on th
 
 `add_rule` registers another AI with its author, a name, two limits and the hash of each part. `install` then accepts only parts with those hashes, so nobody can change a rule after a website chose it. Anyone can add a rule, and a space uses it only if its owner chooses it.
 
-A new AI must have the same structure and size. An offer already needs about 309 of the 400 million instructions Stellar allows in a transaction, so large models don't fit. We made ours by letting a large open model teach a small one.
+A new AI must have the same structure and size. An offer needs about 309 million instructions. In 2026, [SLP-0004](https://github.com/stellar/stellar-protocol/blob/master/limits/slp-0004.md) raised Stellar's limit for one transaction from 100 to 400 million, which made this possible. Larger models still don't fit. We made ours by letting a large open model teach a small one.
 
 ## How often the AI is right
 
@@ -148,7 +152,7 @@ We tested it on 3,145 photos kept out of training, each placed in a made-up ad w
 - One offer takes a large part of a ledger. In our test three offers fit in one ledger, so busy moments mean a wait.
 - What an owner teaches is public, as numbers. An owner who taught something wrong can make a new fine-tuning.
 - Ad spaces can't be deleted. An owner can take the ad down, remove the code from the website and hide the space from the list.
-- Anyone can put a space in the list with any name. Nobody checks that the website exists.
+- Anyone can put a space in the list with any address. Nobody checks that the website is theirs, so advertisers should visit it and see whether the ad space is there.
 - A guest account lives in the browser that made it. Clearing the browser's data loses it.
 
 ## Check it
@@ -199,7 +203,7 @@ The scripts that chose the photos, made the ads and trained the AI are in [tools
 
 ## Credits and license
 
-The flower page's sample photos are CC0 or public domain, from Wikimedia Commons. [Their authors](web/public/samples/flowers/CREDITS.md).
+The flower page's sample photos are CC0 or public domain, from Wikimedia Commons. [Their authors](web/public/samples/flowers/CREDITS.md). So are the pictures on the example websites. [Their authors](web/public/examples/CREDITS.md).
 
 [Apache-2.0](LICENSE). The fonts [Instrument Sans](web/public/Instrument-Sans-LICENSE.txt) and [Martian Mono](web/public/Martian-Mono-LICENSE.txt) are under the SIL Open Font License.
 

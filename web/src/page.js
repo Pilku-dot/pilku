@@ -3,11 +3,11 @@ import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/martian-mono";
 import "./style.css";
 import { XLM, toBytes } from "./chain.js";
-import { $, element, failure, problem, soft } from "./dom.js";
+import { $, element, failure, nameOfSpace, problem, readable, siteLink, soft, website } from "./dom.js";
 import { NO_SITE, findPicture } from "./find.js";
 import { xray } from "./xray.js";
 
-export { $, element, failure, problem, soft };
+export { $, element, failure, nameOfSpace, problem, readable, siteLink, soft, website };
 
 const SIDE = 128;
 export const AD_BYTES = SIDE * SIDE * 3;

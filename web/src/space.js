@@ -1,7 +1,7 @@
 import { XLM, contractUrl, reader, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
 import { NO_SITE } from "./find.js";
-import { $, checking, chooser, current, element, failure, held, offer, price, queue, ruleOf, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
+import { $, checking, chooser, current, element, failure, held, nameOfSpace, offer, price, queue, ruleOf, samples, siteLink, soft, span, verdict, waitingCard, website, xlm } from "./page.js";
 
 const given = new URLSearchParams(location.search);
 const owner = given.get("owner") ?? "";
@@ -25,13 +25,12 @@ function lock(on) {
   tick();
 }
 
-/** The address of the advertiser's website, or none. People often leave out the https://. */
+/** The address of the advertiser's website, or none. */
 function site() {
   const text = $("link").value.trim();
   if (!text || text === NO_SITE) return NO_SITE;
-  const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : NO_SITE + text;
-  const { protocol, hostname, href } = URL.canParse(full) ? new URL(full) : {};
-  if (protocol !== "https:" || !hostname.includes(".") || href.length > 200) throw new Error("That website’s address doesn’t work. Write one like https://example.com, or leave it empty.");
+  const href = website(text);
+  if (!href || href.length > 200) throw new Error("That website’s address doesn’t work. Copy it from your browser, or leave it empty.");
   return href;
 }
 
@@ -39,9 +38,10 @@ async function refresh() {
   space = await look.read("space", { owner, space: number });
   const { name, hold, judge } = space.terms;
   const [{ drawn }, limits] = await Promise.all([current(look, owner, number), judge.tag === "Rule" ? look.read("rule", { rule: judge.values[0] }) : null]);
-  $("title").textContent = `Advertise on ${name}`;
-  $("rule").textContent = `Buy this space to show your picture on ${name}. `;
-  $("rule").textContent += judge.tag === "Taste" ? "The owner taught an AI which ads fit this website. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides." : limits ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
+  $("title").textContent = `Advertise on ${nameOfSpace(name)}`;
+  const how = judge.tag === "Taste" ? "The owner taught an AI which ads fit this website. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides." : limits ? `The rule here is “${limits.name}”. A contract looks at your picture before it takes the payment. If it isn’t sure, the owner decides.` : "The owner of this website decides on every ad. Your payment waits in the contract until then.";
+  $("rule").replaceChildren("Buy this space to show your picture on ", siteLink(name), `. ${how}`);
+  $("visit").hidden = !website(name);
   $("hold").textContent = hold ? `Your ad stays for at least ${span(Number(hold))}, unless the owner takes it down. After that, someone else can take the space. An ad stays up for about a week at most.` : "Someone else can take the space at any time by paying the price. An ad stays up for about a week at most.";
   $("ad").replaceChildren(drawn);
   $("bench").hidden = false;

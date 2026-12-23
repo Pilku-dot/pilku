@@ -75,7 +75,7 @@ try {
   await owner.getByRole("link", { name: "Use it", exact: true }).click();
   await owner.locator("#save:enabled").waitFor(slow);
   assert.equal(await owner.locator("#which").evaluate((list) => list.selectedOptions[0].text), "Flowers");
-  await owner.locator("#name").fill("Garden Notes");
+  await owner.locator("#name").fill("example.com/garden");
   await owner.locator("#hold").fill("0");
   await owner.locator("#listed").uncheck();
   await press(owner, "Create the ad space");
