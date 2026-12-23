@@ -1,6 +1,7 @@
 // The AIs an ad space can use: what the visitor fine-tuned, what they trained, and the public ones.
 import { rules, tastes } from "./chain.js";
-import { $, GENERAL, chooser, element, failure, judged, looked, verdict } from "./page.js";
+import { $, GENERAL, checking, chooser, element, failure, judged, looked, trace, verdict } from "./page.js";
+import { learned } from "./xray.js";
 
 const OURS = 3; // The first rules are ours. See tools/deploy.sh.
 const DAY = 86_400_000;
@@ -57,7 +58,7 @@ export function row(ai, detail, party, changed) {
   renew.setAttribute("aria-label", `Renew ${ai.name}`);
   const use = element("a", { className: "button", href: `./owner.html?ai=${ai.id}#new` }, "Use it");
   const buttons = [...(party ? [renew] : []), ...(ai.id === `Rule-${GENERAL}` ? [] : [use])];
-  return element("li", {}, element("span", {}, element("b", {}, ai.name), days), element("div", { className: "row" }, ...buttons));
+  return element("li", {}, ...(ai.tag === "Taste" ? [learned(ai)] : []), element("span", {}, element("b", {}, ai.name), days), element("div", { className: "row" }, ...buttons));
 }
 
 /** The form that asks an AI about a picture. `who` gives the reader and the visitor's address. */
@@ -70,9 +71,10 @@ export function trying(pictures, toBytes, who) {
     const { tag, values } = judgeOf($("which").value);
     const ad = toBytes(chosen().ad);
     const { party, address } = who();
-    $("result").replaceChildren(element("p", { className: "busy" }, "The contract is looking at the picture"));
+    checking(chosen().ad, "The contract is looking at the picture");
     $("ask").disabled = true;
     try {
+      trace(party, tag === "Taste" ? GENERAL : values[0], ad);
       const { answer, score } = await (tag === "Taste" ? judged(party, address, values[0], ad) : looked(party, values[0], ad));
       verdict(answer, tag === "Taste" ? GENERAL : values[0], score, ["This ad would go up by itself.", "This ad would be refused, and nobody would pay.", "The contract would ask the website’s owner."][answer]);
     } catch (error) {

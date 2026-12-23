@@ -1,7 +1,7 @@
 import { XLM, contractUrl, reader, toBytes } from "./chain.js";
 import { connect, describe } from "./connect.js";
 import { NO_SITE } from "./find.js";
-import { $, chooser, current, element, failure, held, offer, price, queue, ruleOf, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
+import { $, checking, chooser, current, element, failure, held, offer, price, queue, ruleOf, samples, soft, span, verdict, waitingCard, xlm } from "./page.js";
 
 const given = new URLSearchParams(location.search);
 const owner = given.get("owner") ?? "";
@@ -52,15 +52,15 @@ async function refresh() {
   $("mine").hidden = !mine.length;
   $("waiting").replaceChildren(
     ...mine.map((one) => {
-      const back = () => act(() => me.send("withdraw", { owner, space: number, number: one.number }), "Getting your money back", () => $("result").replaceChildren(soft(`${xlm(one.paid)} XLM came back to you.`)));
+      const back = () => act(() => me.send("withdraw", { owner, space: number, number: one.number }), () => checking(null, "Getting your money back", 0), () => $("result").replaceChildren(soft(`${xlm(one.paid)} XLM came back to you.`)));
       return waitingCard(one, [element("p", {}, `${xlm(one.paid)} XLM wait for the owner’s answer.`)], element("button", { type: "button", onclick: back }, "Take my money back"));
     }),
   );
 }
 
-async function act(send, text, done) {
+async function act(send, show, done) {
   if (busy) return;
-  $("result").replaceChildren(element("p", { className: "busy" }, text));
+  show();
   lock(true);
   try {
     done(await send());
@@ -90,7 +90,7 @@ try {
     }
     act(
       () => offer(me, owner, number, space, toBytes(chosen().ad), link),
-      rule ? "The contract is looking at the ad" : "Sending your ad to the owner",
+      () => checking(chosen().ad, rule ? "The contract is looking at the ad" : "Sending your ad to the owner", rule),
       ({ value, score }) => verdict(value, rule, score),
     );
   };

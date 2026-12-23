@@ -1,5 +1,5 @@
 import { XLM, account, contractUrl, toBytes, txUrl } from "./chain.js";
-import { $, NO_ALCOHOL, chooser, current, element, failure, offer, price, question, queue, reply, ruleOf, samples, soft, tickQuestions, verdict, verdictName, xlm } from "./page.js";
+import { $, NO_ALCOHOL, checking, chooser, current, element, failure, offer, price, question, queue, reply, ruleOf, samples, soft, tickQuestions, verdict, verdictName, xlm } from "./page.js";
 
 const AI = { tag: "Rule", values: [NO_ALCOHOL] };
 // Ten minutes from 50 to 5 XLM, and no guaranteed time, so a visitor can try every ad.
@@ -61,7 +61,7 @@ async function act(send, label, done) {
 $("offer").onclick = () => {
   const { ad, name } = chosen();
   let rule;
-  $("result").replaceChildren(element("p", { className: "busy" }, "The contract is looking at the ad"));
+  checking(ad, "The contract is looking at the ad", space ? ruleOf(space) : NO_ALCOHOL);
   act(
     () => {
       rule = ruleOf(space);

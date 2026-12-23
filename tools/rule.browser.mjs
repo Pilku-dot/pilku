@@ -41,7 +41,7 @@ const ask = async (ad) => {
 
 try {
   await page.goto(url);
-  await page.locator("main").getByRole("link", { name: "Train an AI" }).click();
+  await page.locator("nav").getByRole("link", { name: "Train an AI" }).click();
 
   // The rule that is already there needs no account to try.
   assert.equal(await ask("Beer"), "Refused");

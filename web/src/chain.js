@@ -17,7 +17,7 @@ for (const { httpClient } of servers) for (const name of ["X-Client-Name", "X-Cl
 let best = servers[0]; // Where the next question goes first.
 const LATE = 5000; // After this long without an answer, we also ask the other server.
 
-export const contractUrl = explorer && `${explorer}/contract/${contractId}`;
+export const contractUrl = explorer && `${explorer}/contract/${contractId}?filter=interface`;
 export const txUrl = (hash) => explorer && `${explorer}/tx/${hash}`;
 
 const connect = (signer) => steady((server) => contract.Client.from({ ...options, server, contractId, rpcUrl, networkPassphrase, ...signer }));

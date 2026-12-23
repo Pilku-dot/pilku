@@ -201,7 +201,7 @@ The scripts that chose the photos, made the ads and trained the AI are in [tools
 
 The flower page's sample photos are CC0 or public domain, from Wikimedia Commons. [Their authors](web/public/samples/flowers/CREDITS.md).
 
-[Apache-2.0](LICENSE). The font Archivo is under the [SIL Open Font License](web/public/Archivo-LICENSE.txt).
+[Apache-2.0](LICENSE). The fonts [Instrument Sans](web/public/Instrument-Sans-LICENSE.txt) and [Martian Mono](web/public/Martian-Mono-LICENSE.txt) are under the SIL Open Font License.
 
 The AI learned from [Open Images](https://storage.googleapis.com/openimages/web/index.html) (photos CC BY 2.0, labels CC BY 4.0) and from the answers of a larger open model, [CLIP ViT-B/32 by LAION](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K) (MIT).
 

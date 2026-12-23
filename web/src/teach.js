@@ -2,6 +2,7 @@ import { contractUrl, toBytes, txUrl } from "./chain.js";
 import { fill, readAis, row, trying } from "./ais.js";
 import { connect } from "./connect.js";
 import { $, GENERAL, element, failure, picture, pixels, soft } from "./page.js";
+import { xray } from "./xray.js";
 
 const ENOUGH = 5; // Of each kind. The same as in contract/src/taste.rs.
 const MOST = 40; // Of each kind, so one transaction holds them all.
@@ -59,13 +60,22 @@ $("teach").onclick = async () => {
     const name = $("name").value.trim();
     const examples = Object.keys(SIDES).flatMap((side) => shown[side].map((ad) => ({ ad, fits: side === "fits" })));
     let done = 0;
-    waitFor("The contract is looking at your pictures");
+    const view = xray();
+    view.node.classList.add("quick"); // A new picture comes about twice a second.
+    const step = element("p", { className: "busy" }, "The contract is looking at your pictures");
+    view.picture(() => picture(examples[0].ad, ""));
+    view.answer("checking");
+    say(view.node, step);
+    $("message").scrollIntoView({ block: "center" });
     const lessons = await each(examples, async ({ ad, fits }) => {
       const seen = await me.read("see", { rule: GENERAL, picture: toBytes(ad) });
-      waitFor(`The contract looked at ${++done} of ${examples.length} pictures`);
+      view.picture(() => picture(ad, ""));
+      view.numbers(seen);
+      view.answer(fits ? "yes" : "no");
+      step.textContent = `The contract looked at ${++done} of ${examples.length} pictures`;
       return { seen, fits };
     });
-    waitFor("Sending what it saw in one transaction");
+    step.textContent = "Sending what it saw in one transaction";
     const { value, hash } = await me.send("add_taste", { owner: me.address, name, rule: GENERAL, lessons });
     shown.fits = [];
     shown.other = [];

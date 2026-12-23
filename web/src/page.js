@@ -1,9 +1,11 @@
 // What the pages share: pictures as pixels, the price, and how an answer looks.
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/martian-mono";
 import "./style.css";
 import { XLM, toBytes } from "./chain.js";
 import { $, element, failure, problem, soft } from "./dom.js";
 import { NO_SITE, findPicture } from "./find.js";
+import { xray } from "./xray.js";
 
 export { $, element, failure, problem, soft };
 
@@ -179,6 +181,29 @@ const OTHER_RULE = [
 ];
 export const verdictName = (answer, rule) => VERDICTS[rule ? answer : 3][1];
 
+/** Scrolls only if part of the answer is out of sight. */
+const bring = () => $("result").scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+let view; // The X-ray of the picture that was asked about last.
+
+/** Shows a picture under the X-ray while the contract looks at it. Without a rule no AI looks, so there is none. */
+export function checking(ad, text, rule = GENERAL) {
+  const busy = element("p", { className: "busy" }, text);
+  view = undefined;
+  if (!rule) return $("result").replaceChildren(busy);
+  view = xray();
+  view.picture(() => picture(ad, ""));
+  view.answer("checking");
+  $("result").replaceChildren(view.node, busy);
+  bring();
+}
+
+/** Draws the numbers the AI describes the picture with. If they don't arrive the ring stays empty. */
+export function trace(party, rule, ad) {
+  const { numbers } = view;
+  party.read("see", { rule, picture: ad }).then(numbers, () => {});
+}
+
 /** Shows an answer. `words` replaces the usual explanation. */
 export function verdict(answer, rule, score, words) {
   const [kind, title, usual] = (rule > NO_ALCOHOL && OTHER_RULE[answer]) || VERDICTS[rule ? answer : 3];
@@ -192,8 +217,10 @@ export function verdict(answer, rule, score, words) {
     pin.style.left = `${at * 100}%`;
     box.append(element("div", { className: "scale" }, pin, element("span", {}, fine), element("span", {}, "Not sure"), element("span", {}, bad)));
   }
-  $("result").replaceChildren(box);
-  if (matchMedia("(max-width: 860px)").matches) box.scrollIntoView({ block: "center" });
+  view?.answer(kind);
+  if (view?.node.isConnected) view.node.nextSibling.replaceWith(box); // The ring keeps moving.
+  else $("result").replaceChildren(...(view ? [view.node] : []), box);
+  bring();
 }
 
 /** What an owner's fine-tuning says about a picture. The score is turned around to fit `verdict`. */
@@ -211,6 +238,7 @@ export async function looked(party, rule, ad) {
 /** Sends an ad, and asks the AI for its score so the page can draw it. */
 export async function offer(buyer, owner, space, { terms: { judge } }, ad, link) {
   const payment = await buyer.read("price", { owner, space }); // It only falls from here, and the change comes back.
+  if (judge.tag !== "Owner") trace(buyer, ruleOf({ terms: { judge } }), ad);
   const asking = { Owner: () => null, Rule: (rule) => looked(buyer, rule, ad), Taste: (taste) => judged(buyer, owner, taste, ad) }[judge.tag];
   const [sent, seen] = await Promise.all([
     buyer.send("offer", { owner, space, buyer: buyer.address, payment, ad, link }),
