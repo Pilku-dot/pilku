@@ -47,6 +47,7 @@ fn terms(env: &Env, judge: Judge) -> Terms {
         fall: 400,
         hold: 0,
         judge,
+        listed: false,
     }
 }
 
@@ -619,6 +620,33 @@ fn an_account_can_have_many_spaces() {
     let r = w.pilku.try_change(&w.owner, &3, &second);
     assert_eq!(r, Err(Ok(Error::NoSpace)));
     assert_eq!(w.pilku.spaces(&w.buyer), 0);
+}
+
+#[test]
+fn spaces_are_in_a_list_if_their_owner_wants() {
+    let w = world(true);
+    assert_eq!(w.pilku.listings(), 0);
+    let hidden = terms(&w.env, Judge::Owner);
+    let listed = Terms {
+        listed: true,
+        ..hidden.clone()
+    };
+    // Spaces of different owners share the list.
+    assert_eq!(w.pilku.open(&w.buyer, &listed), 1);
+    assert_eq!(w.pilku.open(&w.owner, &hidden), 2);
+    w.pilku.change(&w.owner, &2, &listed);
+    let line = |owner: &Address, space| {
+        let owner = owner.clone();
+        Some(Listing { owner, space })
+    };
+    assert_eq!(w.pilku.listing(&1), line(&w.buyer, 1));
+    assert_eq!(w.pilku.listing(&2), line(&w.owner, 2));
+    // Hiding a space and showing it again doesn't repeat it.
+    w.pilku.change(&w.owner, &2, &hidden);
+    assert!(!w.pilku.space(&w.owner, &2).terms.listed);
+    w.pilku.change(&w.owner, &2, &listed);
+    assert_eq!(w.pilku.listings(), 2);
+    assert_eq!(w.pilku.listing(&3), None);
 }
 
 #[test]

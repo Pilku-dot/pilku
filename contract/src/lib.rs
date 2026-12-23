@@ -115,6 +115,8 @@ pub struct Terms {
     /// Seconds an ad stays before someone else can take the space.
     pub hold: u64,
     pub judge: Judge,
+    /// Whether advertisers see it in the list of all spaces.
+    pub listed: bool,
 }
 
 #[contracttype]
@@ -127,6 +129,17 @@ pub struct Space {
     pub shown: Option<Address>,
     /// Numbers the ads that wait.
     pub count: u32,
+    /// Its number in the list of all spaces. Zero if it was never there.
+    pub listed: u32,
+}
+
+/// A line in the list of all spaces. If the owner hides the space later, the line stays and the
+/// space's terms say so.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listing {
+    pub owner: Address,
+    pub space: u32,
 }
 
 /// The ad that is up. To see it, find this contract's event for the space in `ledger`, read the
@@ -165,6 +178,9 @@ enum Key {
     /// How many spaces an account has opened, and each of them.
     Spaces(Address),
     Space(Address, u32),
+    /// How many lines the list of all spaces has, and each of them.
+    Listings,
+    Listing(u32),
     Ad(Address, u32),
     /// Owner, space, and the ad's number.
     Waiting(Address, u32, u32),
@@ -316,13 +332,15 @@ impl Pilku {
         check_terms(&env, &owner, &terms)?;
         let number = Self::spaces(env.clone(), owner.clone()) + 1;
         put(&env, &Key::Spaces(owner.clone()), &number);
-        let space = Space {
+        let mut space = Space {
             terms,
             since: env.ledger().timestamp(),
             shown: None,
             count: 0,
+            listed: 0,
         };
-        put(&env, &Key::Space(owner, number), &space);
+        enlist(&env, &owner, number, &mut space);
+        save(&env, owner, number, &space);
         Ok(number)
     }
 
@@ -332,12 +350,13 @@ impl Pilku {
         owner.require_auth();
         check_terms(&env, &owner, &terms)?;
         let old = Self::space(env.clone(), owner.clone(), space)?;
-        let new = Space {
+        let mut new = Space {
             terms,
             since: old.since.max(env.ledger().timestamp()),
             ..old
         };
-        put(&env, &Key::Space(owner, space), &new);
+        enlist(&env, &owner, space, &mut new);
+        save(&env, owner, space, &new);
         Ok(())
     }
 
@@ -347,7 +366,7 @@ impl Pilku {
         let mut place = Self::space(env.clone(), owner.clone(), space)?;
         check_judge(&env, &owner, judge)?;
         place.terms.judge = judge;
-        put(&env, &Key::Space(owner, space), &place);
+        save(&env, owner, space, &place);
         Ok(())
     }
 
@@ -390,7 +409,7 @@ impl Pilku {
         let mut place = Self::space(env.clone(), owner.clone(), space)?;
         place.shown = None;
         place.since = place.since.min(env.ledger().timestamp());
-        put(&env, &Key::Space(owner.clone(), space), &place);
+        save(&env, owner.clone(), space, &place);
         env.storage().temporary().remove(&Key::Ad(owner, space));
         Ok(())
     }
@@ -457,7 +476,7 @@ impl Pilku {
                 place.count += 1;
                 number = place.count;
                 put(&env, &Key::Waiting(owner.clone(), space, number), &deal);
-                put(&env, &Key::Space(owner.clone(), space), &place);
+                save(&env, owner.clone(), space, &place);
             }
         }
         Offered {
@@ -490,6 +509,16 @@ impl Pilku {
     pub fn space(env: Env, owner: Address, space: u32) -> Result<Space, Error> {
         let found = env.storage().persistent().get(&Key::Space(owner, space));
         found.ok_or(Error::NoSpace)
+    }
+
+    /// How many lines the list of all spaces has.
+    pub fn listings(env: Env) -> u32 {
+        count(&env, &Key::Listings)
+    }
+
+    /// A line of that list, counted from 1.
+    pub fn listing(env: Env, number: u32) -> Option<Listing> {
+        env.storage().persistent().get(&Key::Listing(number))
     }
 
     pub fn price(env: Env, owner: Address, space: u32) -> Result<i128, Error> {
@@ -540,6 +569,29 @@ fn learn(env: &Env, owner: Address, number: u32, mut taste: Taste, lessons: Vec<
 
 fn count(env: &Env, key: &Key) -> u32 {
     env.storage().persistent().get(key).unwrap_or(0)
+}
+
+/// Adds a space to the list of all spaces, the first time its owner wants it there.
+fn enlist(env: &Env, owner: &Address, number: u32, space: &mut Space) {
+    if !space.terms.listed || space.listed > 0 {
+        return;
+    }
+    space.listed = count(env, &Key::Listings) + 1;
+    put(env, &Key::Listings, &space.listed);
+    let owner = owner.clone();
+    let line = Listing {
+        owner,
+        space: number,
+    };
+    put(env, &Key::Listing(space.listed), &line);
+}
+
+/// Stores a space, and keeps its line in the list for as long.
+fn save(env: &Env, owner: Address, number: u32, space: &Space) {
+    put(env, &Key::Space(owner, number), space);
+    if space.listed > 0 {
+        keep(env, &Key::Listing(space.listed));
+    }
 }
 
 fn named(name: &String) -> bool {
@@ -605,7 +657,7 @@ fn show(env: &Env, owner: &Address, space: u32, place: &mut Space, deal: &Waitin
     env.storage()
         .temporary()
         .extend_ttl(&key, KEEP_AD - DAY, KEEP_AD);
-    put(env, &Key::Space(owner.clone(), space), &*place);
+    save(env, owner.clone(), space, place);
     Shown {
         owner: owner.clone(),
         space,
