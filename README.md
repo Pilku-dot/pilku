@@ -4,7 +4,7 @@
 
 Pilku gives any website an ad space that looks at each ad before selling itself. The owner can teach it which ads to accept, with a few pictures. The owner pastes one line of HTML. Advertisers pay the owner directly in XLM.
 
-In Stellar, we can put a picture, an AI and a payment in a single transaction. We used that to build Pilku: the contract looks at the picture, and if it fits, the owner is paid in that same moment.
+In Stellar, we can add an AI to the same transaction as the payment. We used that to build Pilku: the contract looks at each ad, and if it fits, the owner is paid in that same moment.
 
 | The AI sees | The ad | The payment |
 |---|---|---|
