@@ -44,7 +44,7 @@ try {
     await says(owner, /That website’s address doesn’t work\.|That address is too long\./);
   }
   await says(owner, "That address is too long.");
-  await owner.locator("#name").fill("https://boats.example.com/");
+  await owner.locator("#name").fill("https://pilku.vercel.app/boats");
   await picture(owner, "owner-new");
   await press(owner, "Create the ad space");
   await says(owner, "Your ad space is ready.");
@@ -62,14 +62,14 @@ try {
   const listed = (who) => who.locator("#every li").filter({ has: who.locator(`a[href$="${new URL(page).search}"]`) });
   await advertiser.goto(new URL("owner.html", url).href);
   await listed(advertiser).waitFor(slow);
-  assert.match(await listed(advertiser).textContent(), /^boats\.example\.comFree, for .* test XLM nowAI: No alcohol\. Owner: G/);
+  assert.match(await listed(advertiser).textContent(), /^pilku\.vercel\.app\/boatsFree, for .* test XLM nowAI: No alcohol\. Owner: G/);
   await press(advertiser, "Try as a guest");
   await says(advertiser, "You don’t have any yet.");
   await picture(advertiser, "all-spaces");
   await listed(advertiser).getByRole("link", { name: "Buy it" }).click();
   assert.equal(advertiser.url(), page);
-  await says(advertiser, "Advertise on boats.example.com");
-  assert.equal(await advertiser.locator("#rule a").getAttribute("href"), "https://boats.example.com/");
+  await says(advertiser, "Advertise on pilku.vercel.app/boats");
+  assert.equal(await advertiser.locator("#rule a").getAttribute("href"), "https://pilku.vercel.app/boats");
   const offer = async (ad, link, answer) => {
     await advertiser.getByRole("radio", { name: ad }).click();
     await advertiser.locator("#link").fill(link);
@@ -125,7 +125,7 @@ try {
   // The owner frees the first space and says yes to the coffee.
   await owner.locator("#spaces li").first().getByRole("link", { name: "Open" }).click();
   await says(owner, "Someone offers");
-  assert.equal(await owner.locator("#name").inputValue(), "boats.example.com");
+  assert.equal(await owner.locator("#name").inputValue(), "pilku.vercel.app/boats");
   assert.ok(await owner.getByRole("button", { name: "Yes, put it up" }).isDisabled());
   await picture(owner, "owner-waiting");
   await press(owner, "Take down the current ad");
@@ -150,7 +150,7 @@ try {
   await advertiser.locator("#every li").or(advertiser.getByText("There are none yet.")).first().waitFor(slow);
   assert.equal(await listed(advertiser).count(), 0);
   await advertiser.goto(page);
-  await says(advertiser, "Advertise on boats.example.com");
+  await says(advertiser, "Advertise on pilku.vercel.app/boats");
 
   // A link without a space, and a small screen.
   await visitor.goto(new URL("space.html", url).href);

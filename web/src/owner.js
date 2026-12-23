@@ -4,6 +4,7 @@ import { connect, short } from "./connect.js";
 import { $, AD_BYTES, current, element, failure, held, nameOfSpace, price, question, queue, readable, reply, siteLink, soft, span, tickQuestions, waiting, website, xlm } from "./page.js";
 
 const HOUR = 3600;
+const NOT_REAL = /(^|\.)example\.(com|net|org)(\/|$)/i; // Reserved for examples and tests, so nobody has a website there.
 let me;
 let ais = {};
 let spaces = [];
@@ -83,7 +84,7 @@ function drawAll() {
 async function refreshAll() {
   try {
     const [found, names] = await Promise.all([listings(), rules()]);
-    every = found.map((space) => ({ ...space, rule: names.find(({ number }) => space.terms.judge.tag === "Rule" && number === space.terms.judge.values[0])?.name }));
+    every = found.filter(({ terms }) => !NOT_REAL.test(terms.name)).map((space) => ({ ...space, rule: names.find(({ number }) => space.terms.judge.tag === "Rule" && number === space.terms.judge.values[0])?.name }));
     $("found").hidden = every.length > 0;
     $("found").textContent = "There are none yet.";
     drawAll();
